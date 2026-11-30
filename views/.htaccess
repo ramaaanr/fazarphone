@@ -1,0 +1,17 @@
+# Proteksi untuk mencegah akses langsung ke file views
+# Hanya izinkan akses melalui sistem routing index.php
+
+# Blokir akses langsung ke semua file PHP di folder views
+<Files "*.php">
+    Order Deny,Allow
+    Deny from all
+    # Kecuali jika diakses melalui include/require dari index.php
+    Allow from 127.0.0.1
+    Allow from ::1
+</Files>
+
+# Redirect semua akses langsung ke index.php
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteCond %{REQUEST_URI} !^/fazarphone/index\.php
+RewriteRule ^(.*)$ ../index.php [R=301,L]

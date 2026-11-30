@@ -1,0 +1,38 @@
+<?php
+session_start();
+include('../config/conn.php');
+
+if(isset($_POST['id'])){
+    $id = $_POST['id'];
+    
+    // Ambil data barang dengan jenis
+    $query = mysqli_query($con, "
+        SELECT b.*, j.nama_jenis 
+        FROM tb_barang b
+        LEFT JOIN tb_jenis_barang j ON b.id_jenis = j.id
+        WHERE b.id_barang='$id'
+    ");
+    $data = mysqli_fetch_array($query);
+    
+    // Ambil vendors yang menjual barang ini (jika tabel ada)
+    $check_table = mysqli_query($con, "SHOW TABLES LIKE 'tb_vendor_barang'");
+    $vendors = array();
+    
+    if (mysqli_num_rows($check_table) > 0) {
+        $vendor_query = mysqli_query($con, "
+            SELECT v.nama_vendor, vb.harga_vendor, vb.tanggal_update
+            FROM tb_vendor_barang vb
+            LEFT JOIN tb_vendor v ON vb.id_vendor = v.id_vendor
+            WHERE vb.id_barang='$id'
+            ORDER BY v.nama_vendor
+        ");
+        
+        while ($row = mysqli_fetch_array($vendor_query)) {
+            $vendors[] = $row;
+        }
+    }
+    
+    $data['vendors'] = $vendors;
+    echo json_encode($data);
+}
+?>
