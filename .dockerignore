@@ -1,0 +1,15 @@
+.git
+.git/**
+**/.git
+.env
+.env.*
+!.env.example
+.DS_Store
+**/.DS_Store
+**/Thumbs.db
+
+# Database dump is mounted read-only into MariaDB, not copied into Apache's web root.
+app/db_fazarphone.sql
+
+# One-off helper script; it is not part of the web runtime.
+app/add_protection.php
