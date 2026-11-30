@@ -1,0 +1,238 @@
+diff --git a/Dockerfile b/Dockerfile
+new file mode 100644
+--- /dev/null
++++ b/Dockerfile
+@@ -0,0 +1,35 @@
++FROM php:8.4-apache
++
++ENV TZ=Asia/Jakarta
++
++RUN apt-get update \
++    && apt-get install -y --no-install-recommends \
++        libfreetype6-dev \
++        libjpeg62-turbo-dev \
++        libpng-dev \
++        tzdata \
++    && docker-php-ext-configure gd --with-freetype --with-jpeg \
++    && docker-php-ext-install -j"$(nproc)" gd mysqli \
++    && a2enmod rewrite \
++    && sed -ri 's/AllowOverride None/AllowOverride All/g' /etc/apache2/apache2.conf \
++    && rm -rf /var/lib/apt/lists/*
++
++RUN { \
++    echo 'date.timezone=Asia/Jakarta'; \
++    echo 'file_uploads=On'; \
++    echo 'upload_max_filesize=10M'; \
++    echo 'post_max_size=12M'; \
++    echo 'memory_limit=256M'; \
++} > /usr/local/etc/php/conf.d/fazarphone.ini
++
++WORKDIR /var/www/html
++
++# The build context is the repository root; only the web application is copied.
++COPY --chown=root:root app/ /var/www/html/
++
++# Uploaded hadiah images must remain writable by Apache/PHP.
++RUN mkdir -p /var/www/html/assets/img/hadiah \
++    && chown -R www-data:www-data /var/www/html/assets/img/hadiah \
++    && chmod 0755 /var/www/html/assets/img/hadiah
++
++EXPOSE 80
+
+diff --git a/compose.yaml b/compose.yaml
+new file mode 100644
+--- /dev/null
++++ b/compose.yaml
+@@ -0,0 +1,57 @@
++name: fazarphone
++
++services:
++  web:
++    build:
++      context: .
++      dockerfile: Dockerfile
++    image: fazarphone-web:local
++    restart: unless-stopped
++    depends_on:
++      db:
++        condition: service_healthy
++    ports:
++      - "${APP_PORT:-8080}:80"
++    environment:
++      TZ: Asia/Jakarta
++      DB_HOST: db
++      DB_PORT: "3306"
++      DB_DATABASE: "${DB_DATABASE:-db_fazarphone}"
++      DB_USERNAME: "${DB_USERNAME:-fazarphone}"
++      DB_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD in .env}"
++    volumes:
++      - hadiah_uploads:/var/www/html/assets/img/hadiah
++    networks:
++      - backend
++
++  db:
++    image: mariadb:10.11
++    restart: unless-stopped
++    environment:
++      TZ: Asia/Jakarta
++      MARIADB_DATABASE: "${DB_DATABASE:-db_fazarphone}"
++      MARIADB_USER: "${DB_USERNAME:-fazarphone}"
++      MARIADB_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD in .env}"
++      MARIADB_ROOT_PASSWORD: "${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD in .env}"
++    command:
++      - --character-set-server=utf8mb4
++      - --collation-server=utf8mb4_unicode_ci
++    volumes:
++      - db_data:/var/lib/mysql
++      - ./app/db_fazarphone.sql:/docker-entrypoint-initdb.d/001-fazarphone.sql:ro
++    healthcheck:
++      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
++      interval: 10s
++      timeout: 5s
++      retries: 10
++      start_period: 30s
++    networks:
++      - backend
++
++volumes:
++  db_data:
++  hadiah_uploads:
++
++networks:
++  backend:
++    driver: bridge
+
+diff --git a/.dockerignore b/.dockerignore
+new file mode 100644
+--- /dev/null
++++ b/.dockerignore
+@@ -0,0 +1,15 @@
++.git
++.git/**
++**/.git
++.env
++.env.*
++!.env.example
++.DS_Store
++**/.DS_Store
++**/Thumbs.db
++
++# Database dump is mounted read-only into MariaDB, not copied into Apache's web root.
++app/db_fazarphone.sql
++
++# One-off helper script; it is not part of the web runtime.
++app/add_protection.php
+
+diff --git a/.gitignore b/.gitignore
+new file mode 100644
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,4 @@
++# Local Docker credentials
++.env
++.env.*
++!.env.example
+
+diff --git a/.env.example b/.env.example
+new file mode 100644
+--- /dev/null
++++ b/.env.example
+@@ -0,0 +1,8 @@
++# Host port for the web application
++APP_PORT=8080
++
++# MariaDB and application database settings
++DB_DATABASE=db_fazarphone
++DB_USERNAME=fazarphone
++DB_PASSWORD=change-this-app-password
++DB_ROOT_PASSWORD=change-this-root-password
+
+diff --git a/DOCKER.md b/DOCKER.md
+new file mode 100644
+--- /dev/null
++++ b/DOCKER.md
+@@ -0,0 +1,60 @@
++# Menjalankan Fazar Phone dengan Docker
++
++## Persyaratan
++
++- Docker Engine
++- Docker Compose plugin (`docker compose`)
++
++## Persiapan dan menjalankan
++
++Dari root repository:
++
++```bash
++cp .env.example .env
++```
++
++Ubah `DB_PASSWORD` dan `DB_ROOT_PASSWORD` di `.env` sebelum menjalankan aplikasi.
++Gunakan password yang berbeda dan jangan commit file `.env`.
++
++```bash
++docker compose up -d --build
++```
++
++Buka aplikasi di `http://localhost:8080` (atau port yang ditentukan oleh `APP_PORT`).
++
++Periksa status dan log:
++
++```bash
++docker compose ps
++docker compose logs -f web db
++```
++
++Hentikan container tanpa menghapus data:
++
++```bash
++docker compose down
++```
++
++## Penyimpanan data
++
++- `db_data`: data MariaDB.
++- `hadiah_uploads`: gambar hadiah yang diunggah aplikasi.
++
++Dump `app/db_fazarphone.sql` diimpor otomatis hanya ketika volume database masih kosong.
++Mengubah file SQL setelah volume database terbentuk tidak akan mengimpor ulang dump tersebut.
++
++Untuk menghapus seluruh data dan menginisialisasi database dari dump lagi:
++
++```bash
++docker compose down -v
++docker compose up -d --build
++```
++
++**Perhatian:** `docker compose down -v` menghapus database dan seluruh gambar hadiah yang tersimpan di volume Docker.
++
++## Catatan arsitektur
++
++Aplikasi berjalan pada PHP-FPM-free Apache image (`php:8.4-apache`), jadi Nginx tidak diperlukan.
++Apache mengaktifkan `mod_rewrite` dan mengizinkan `.htaccess` agar aturan aplikasi tetap berfungsi.
++PHP `mysqli` digunakan untuk akses MariaDB dan `gd` untuk pemrosesan gambar hadiah.
++File SQL dikecualikan dari build context agar tidak disajikan sebagai file statis dari web root; Compose memasangnya langsung ke direktori inisialisasi MariaDB.
+
+diff --git a/app/config/conn.php b/app/config/conn.php
+--- a/app/config/conn.php
++++ b/app/config/conn.php
+@@ -1,12 +1,14 @@
+ <?php
+-$hostname = "localhost";
+-$username = "root";
+-$password = "";
+-$database = "db_fazarphone";
++$hostname = getenv('DB_HOST') ?: 'localhost';
++$port = (int) (getenv('DB_PORT') ?: 3306);
++$username = getenv('DB_USERNAME') ?: 'root';
++$password = getenv('DB_PASSWORD') ?: '';
++$database = getenv('DB_DATABASE') ?: 'db_fazarphone';
+ 
+-$con = mysqli_connect($hostname, $username, $password, $database);
++$con = mysqli_connect($hostname, $username, $password, $database, $port);
+ if (!$con) {
+     error_log("Connection failed: " . mysqli_connect_error());
++    http_response_code(503);
+     die("Koneksi database gagal. Silakan coba lagi nanti.");
+ }
+ mysqli_set_charset($con, "utf8mb4");
