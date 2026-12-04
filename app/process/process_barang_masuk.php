@@ -23,6 +23,7 @@ if (isset($_POST['tambah'])) {
 
     // Start transaction
     mysqli_autocommit($con, false);
+    $pesan_error = null;
     $query_success = true;
     $total_harga = 0;
     $total_barang = 0;
@@ -119,7 +120,7 @@ if (isset($_POST['tambah'])) {
                     $stImei->close();
                 }
             } catch (Exception $e) {
-                $_SESSION['error'] = $e->getMessage();
+                $pesan_error = $e->getMessage();   // sebelumnya: $_SESSION['error'] = ...
                 $query_success = false;
                 break;
             }
@@ -170,7 +171,7 @@ if (isset($_POST['tambah'])) {
         } else {
             mysqli_rollback($con);
             mysqli_autocommit($con, true);
-            $_SESSION['error'] = 'Gagal menyimpan pengadaan barang';
+            $_SESSION['error'] = $pesan_error ?? 'Gagal menyimpan pengadaan barang';
         }
     } else {
         mysqli_rollback($con);
