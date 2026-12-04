@@ -206,10 +206,26 @@ $default_bm_kode = "FZRPHONE-{$current_year}{$next_purchase_code}";
                     ${!isViewMode ? `
                     <div class="col-md-12">
                         <div class="form-check mb-2">
-                            <input type="checkbox" class="form-check-input" name="pakai_imei[]" value="1" id="imei_chk_${cardId}">
-                            <label class="form-check-label" for="imei_chk_${cardId}">Barang berserial (wajib isi IMEI sejumlah Qty, satu per baris: <code>imei[,imei2[,serial]]</code>)</label>
+                            <input type="checkbox" class="form-check-input imei-toggle" id="imei_chk_${cardId}">
+                            <label class="form-check-label" for="imei_chk_${cardId}">Barang berserial / HP (isi IMEI &amp; serial per unit)</label>
                         </div>
-                        <textarea class="form-control" name="imei_list[]" rows="2" placeholder="Contoh: 490154203237518"></textarea>
+                        <div class="imei-section" id="imei_section_${cardId}" style="display:none">
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered align-middle imei-grid">
+                                    <thead>
+                                        <tr>
+                                            <th style="width:2.5rem">#</th>
+                                            <th>IMEI 1 <span class="text-danger">*</span></th>
+                                            <th>IMEI 2 <small class="text-muted">(opsional)</small></th>
+                                            <th>Serial Number <small class="text-muted">(opsional)</small></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                            <div class="small imei-feedback"></div>
+                        </div>
+                        <input type="hidden" class="imei-count-input" name="imei_count[]" value="0">
                     </div>` : ''}
                 </div>
             </div>
@@ -221,15 +237,15 @@ $default_bm_kode = "FZRPHONE-{$current_year}{$next_purchase_code}";
             let $currentCard = $('#' + cardId);
             let $jenisSelect = $currentCard.find('.jenis-barang-select');
             let $kodeInput = $currentCard.find('.kode-barang-input');
-            
+
             // Hapus event listener yang ada sebelumnya untuk menghindari duplikasi
             $jenisSelect.off('change.generateKode');
-            
+
             $jenisSelect.on('change.generateKode', function() {
                 let $thisCard = $(this).closest('.card');
                 let $thisKodeInput = $thisCard.find('.kode-barang-input');
                 let jenisNama = $(this).find('option:selected').data('nama');
-                
+
                 if (jenisNama) {
                     // Tambahkan timestamp untuk memastikan kode unik
                     $.ajax({
@@ -246,18 +262,18 @@ $default_bm_kode = "FZRPHONE-{$current_year}{$next_purchase_code}";
                             } else {
                                 // Fallback: generate kode manual jika AJAX gagal
                                 let randomSuffix = Math.floor(Math.random() * 9999).toString().padStart(4, '0');
-                                let prefix = jenisNama === 'Handphone' ? 'HDP' : 
-                                           jenisNama === 'Laptop' ? 'LPT' : 
-                                           jenisNama === 'Aksesoris' ? 'AKS' : 'SPT';
+                                let prefix = jenisNama === 'Handphone' ? 'HDP' :
+                                    jenisNama === 'Laptop' ? 'LPT' :
+                                    jenisNama === 'Aksesoris' ? 'AKS' : 'SPT';
                                 $thisKodeInput.val(prefix + '-' + randomSuffix);
                             }
                         },
                         error: function() {
                             // Fallback: generate kode manual jika AJAX error
                             let randomSuffix = Math.floor(Math.random() * 9999).toString().padStart(4, '0');
-                            let prefix = jenisNama === 'Handphone' ? 'HDP' : 
-                                       jenisNama === 'Laptop' ? 'LPT' : 
-                                       jenisNama === 'Aksesoris' ? 'AKS' : 'SPT';
+                            let prefix = jenisNama === 'Handphone' ? 'HDP' :
+                                jenisNama === 'Laptop' ? 'LPT' :
+                                jenisNama === 'Aksesoris' ? 'AKS' : 'SPT';
                             $thisKodeInput.val(prefix + '-' + randomSuffix);
                         }
                     });
@@ -265,12 +281,110 @@ $default_bm_kode = "FZRPHONE-{$current_year}{$next_purchase_code}";
                     $thisKodeInput.val('');
                 }
             });
+
+            // Event: grid IMEI reaktif terhadap toggle berserial & perubahan qty
+            $currentCard.find('.imei-toggle').on('change', function() {
+                let $sec = $currentCard.find('.imei-section');
+                if ($(this).is(':checked')) {
+                    $sec.show();
+                } else {
+                    $sec.hide();
+                }
+                syncImeiRows($currentCard);
+            });
+            $currentCard.find('input[name="jumlah[]"]').on('input change', function() {
+                syncImeiRows($currentCard);
+            });
         }
         // Re-attach currency formatter dan point calculator
         if (!isViewMode) {
             attachCurrencyFormatter();
         }
     }
+
+    // ===== Helper grid IMEI =====
+    function luhnValid(s) {
+        if (!/^\d{15}$/.test(s)) return false;
+        let t = 0;
+        for (let i = 0; i < 14; i++) {
+            let d = parseInt(s[i], 10);
+            if (i % 2 === 1) {
+                d *= 2;
+                if (d > 9) d -= 9;
+            }
+            t += d;
+        }
+        return (10 - t % 10) % 10 === parseInt(s[14], 10);
+    }
+
+    function imeiRowHtml(no) {
+        return `<tr>
+            <td class="text-center imei-no">${no + 1}</td>
+            <td><input type="text" class="form-control form-control-sm imei-1" maxlength="15" inputmode="numeric" placeholder="15 digit" autocomplete="off"></td>
+            <td><input type="text" class="form-control form-control-sm imei-2" maxlength="15" inputmode="numeric" placeholder="opsional" autocomplete="off"></td>
+            <td><input type="text" class="form-control form-control-sm serial-input" placeholder="opsional" autocomplete="off"></td>
+        </tr>`;
+    }
+
+    function syncImeiRows($card) {
+        let $sec = $card.find('.imei-section');
+        let $count = $card.find('.imei-count-input');
+        if ($sec.length === 0 || !$sec.is(':visible')) {
+            $count.val(0);
+            return;
+        }
+        let qty = parseInt($card.find('input[name="jumlah[]"]').val(), 10) || 0;
+        let $tbody = $card.find('.imei-grid tbody');
+        let rows = $tbody.find('tr').length;
+        if (qty > rows) {
+            for (let r = rows; r < qty; r++) $tbody.append(imeiRowHtml(r));
+        } else if (qty < rows) {
+            $tbody.find('tr').slice(qty).remove();
+        }
+        $tbody.find('tr').each(function(i) {
+            $(this).find('.imei-no').text(i + 1);
+        });
+        $count.val(qty);
+        updateImeiFeedback($card);
+    }
+
+    function updateImeiFeedback($card) {
+        let $fb = $card.find('.imei-feedback');
+        if ($fb.length === 0 || !$card.find('.imei-section').is(':visible')) return;
+        let invalid = 0,
+            filled = 0,
+            total = 0;
+        $card.find('.imei-grid tbody tr').each(function() {
+            total++;
+            let v1 = $(this).find('.imei-1').val() || '';
+            let v2 = $(this).find('.imei-2').val() || '';
+            if (v1) filled++;
+            if (!luhnValid(v1)) invalid++;
+            if (v2 && !luhnValid(v2)) invalid++;
+        });
+        if (total === 0) {
+            $fb.text('');
+            return;
+        }
+        if (invalid > 0) {
+            $fb.html('<span class="text-danger"><i class="fas fa-exclamation-circle"></i> ' + invalid + ' IMEI belum valid (wajib 15 digit & checksum Luhn benar).</span>');
+        } else {
+            $fb.html('<span class="text-success"><i class="fas fa-check-circle"></i> Semua IMEI (' + filled + '/' + total + ' terisi) lolos checksum Luhn.</span>');
+        }
+    }
+
+    // Validasi live (oninput): bersihkan non-digit & cek Luhn untuk IMEI 1/2.
+    // Delegasi di document agar tetap aktif untuk baris yang dibuat dinamis.
+    $(document).on('input', '.imei-1, .imei-2', function() {
+        let $el = $(this);
+        let v = this.value.replace(/\D/g, '');
+        this.value = v;
+        let optional = $el.hasClass('imei-2');
+        let ok = (v === '' && optional) || luhnValid(v);
+        $el.toggleClass('is-invalid', !ok);
+        $el.toggleClass('is-valid', ok && v !== '');
+        updateImeiFeedback($el.closest('.card'));
+    });
 
     function updateBarangNumbers() {
         $('#listBarang .card').each(function(index) {
@@ -282,7 +396,7 @@ $default_bm_kode = "FZRPHONE-{$current_year}{$next_purchase_code}";
         // Hapus event listener yang ada sebelumnya untuk menghindari duplikasi
         $('.harga-input:not([data-listener-attached])').each(function() {
             $(this).attr('data-listener-attached', 'true');
-            
+
             $(this).on('input', function() {
                 let value = this.value.replace(/[^0-9]/g, '');
                 let hiddenInput = $(this).siblings('input[type="hidden"]');
@@ -335,7 +449,7 @@ $default_bm_kode = "FZRPHONE-{$current_year}{$next_purchase_code}";
             FROM tb_barang_masuk
         ");
         $stats = mysqli_fetch_array($stats_query);
-        
+
         $monthly_query = mysqli_query($con, "
             SELECT 
                 COUNT(*) as pengadaan_bulan_ini,
@@ -344,7 +458,7 @@ $default_bm_kode = "FZRPHONE-{$current_year}{$next_purchase_code}";
             WHERE MONTH(tanggal) = MONTH(CURDATE()) AND YEAR(tanggal) = YEAR(CURDATE())
         ");
         $monthly = mysqli_fetch_array($monthly_query);
-        
+
         $latest_query = mysqli_query($con, "
             SELECT bm.*, v.nama_vendor
             FROM tb_barang_masuk bm
@@ -354,7 +468,7 @@ $default_bm_kode = "FZRPHONE-{$current_year}{$next_purchase_code}";
         ");
         $latest = mysqli_fetch_array($latest_query);
         ?>
-        
+
         <div class="col-lg-3">
             <div class="card border-left-primary shadow">
                 <div class="card-body">
@@ -373,7 +487,7 @@ $default_bm_kode = "FZRPHONE-{$current_year}{$next_purchase_code}";
                 </div>
             </div>
         </div>
-        
+
         <div class="col-lg-3">
             <div class="card border-left-success shadow">
                 <div class="card-body">
@@ -392,7 +506,7 @@ $default_bm_kode = "FZRPHONE-{$current_year}{$next_purchase_code}";
                 </div>
             </div>
         </div>
-        
+
         <div class="col-lg-3">
             <div class="card border-left-warning shadow">
                 <div class="card-body">
@@ -414,7 +528,7 @@ $default_bm_kode = "FZRPHONE-{$current_year}{$next_purchase_code}";
                 </div>
             </div>
         </div>
-        
+
         <div class="col-lg-3">
             <div class="card border-left-info shadow">
                 <div class="card-body">
@@ -609,13 +723,13 @@ $default_bm_kode = "FZRPHONE-{$current_year}{$next_purchase_code}";
             $('[name="bm_kode"]').attr('readonly', true);
             $('[name="id_vendor"]').attr('disabled', false);
             $('[name="tanggal"]').attr('readonly', false);
-            
+
             // Clear all form fields
             $(this).find('form')[0].reset();
-            
+
             // Clear list barang
             $('#listBarang').html('');
-            
+
             // Remove all event listeners untuk mencegah duplikasi
             $('[name="tanggal"]').off('change');
         });
@@ -624,7 +738,7 @@ $default_bm_kode = "FZRPHONE-{$current_year}{$next_purchase_code}";
         $('form').on('submit', function(e) {
             let kodeBarang = [];
             let hasEmpty = false;
-            
+
             $('input[name="kode_barang[]"]').each(function() {
                 let kode = $(this).val().trim();
                 if (!kode) {
@@ -633,18 +747,36 @@ $default_bm_kode = "FZRPHONE-{$current_year}{$next_purchase_code}";
                 }
                 kodeBarang.push(kode);
             });
-            
+
             if (hasEmpty) {
                 e.preventDefault();
                 alert('Ada kode barang yang kosong. Pastikan semua jenis barang sudah dipilih.');
                 return false;
             }
-            
+
             // Check duplicates
             let duplicates = kodeBarang.filter((item, index) => kodeBarang.indexOf(item) !== index);
             if (duplicates.length > 0) {
                 e.preventDefault();
                 alert('Ada kode barang yang duplikat: ' + duplicates.join(', ') + '\nSilakan refresh halaman dan input ulang.');
+                return false;
+            }
+
+            // Validasi IMEI sebelum submit (server tetap memvalidasi ulang)
+            let imeiInvalid = 0,
+                imeiEmpty = 0;
+            $('.imei-section:visible').each(function() {
+                $(this).find('tbody tr').each(function() {
+                    let v1 = $(this).find('.imei-1').val() || '';
+                    let v2 = $(this).find('.imei-2').val() || '';
+                    if (!v1) imeiEmpty++;
+                    else if (!luhnValid(v1)) imeiInvalid++;
+                    if (v2 && !luhnValid(v2)) imeiInvalid++;
+                });
+            });
+            if (imeiEmpty > 0 || imeiInvalid > 0) {
+                e.preventDefault();
+                alert('Periksa kolom IMEI: ' + (imeiEmpty > 0 ? imeiEmpty + ' IMEI 1 masih kosong. ' : '') + (imeiInvalid > 0 ? imeiInvalid + ' IMEI tidak valid (harus 15 digit & checksum Luhn benar).' : ''));
                 return false;
             }
         });
@@ -653,7 +785,7 @@ $default_bm_kode = "FZRPHONE-{$current_year}{$next_purchase_code}";
         $('.btn-hapus').click(function(e) {
             e.preventDefault();
             var href = $(this).attr('href');
-            
+
             Swal.fire({
                 title: 'Konfirmasi Hapus Pengadaan',
                 text: 'Apakah Anda yakin ingin menghapus data pengadaan ini? Semua barang yang terkait juga akan dihapus dari sistem inventory. Aksi ini tidak dapat dibatalkan!',

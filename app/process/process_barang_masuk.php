@@ -10,7 +10,7 @@ if (isset($_POST['tambah'])) {
     $id_vendor      = $_POST['id_vendor'];
     $tanggal        = $_POST['tanggal'];
     $id_gudang      = (int)($_POST['id_gudang'] ?? 1);
-    
+
     // Data barang baru
     $kode_barang    = $_POST['kode_barang'];
     $nama_barang    = $_POST['nama_barang'];
@@ -20,6 +20,14 @@ if (isset($_POST['tambah'])) {
     $harga_jual     = $_POST['harga_jual'];
     $deskripsi_barang = $_POST['deskripsi_barang'];
     $jumlah         = $_POST['jumlah'];
+
+    // Grid IMEI per kartu barang: imei_count[i] = jumlah baris IMEI kartu ke-i,
+    // baris imei1/imei2/serial digabung flat dan dipotong per kartu dengan kursor.
+    $imei_counts = array_map('intval', $_POST['imei_count'] ?? []);
+    $imei1_all   = $_POST['imei1'] ?? [];
+    $imei2_all   = $_POST['imei2'] ?? [];
+    $serial_all  = $_POST['serial'] ?? [];
+    $imei_row_cursor = 0;
 
     // Start transaction
     mysqli_autocommit($con, false);
@@ -73,7 +81,7 @@ if (isset($_POST['tambah'])) {
                 $query_success = false;
                 break;
             }
-            
+
             $id_barang = mysqli_insert_id($con);
 
             // Insert detail barang masuk
@@ -91,20 +99,23 @@ if (isset($_POST['tambah'])) {
             try {
                 stok_ubah($con, (int)$id_barang, $id_gudang, (int)$jml, 'barang_masuk', (int)$id_barang_masuk, "Barang Masuk $bm_kode", $_SESSION['id_karyawan'] ?? null);
 
-                $imei_raw = trim($_POST['imei_list'][$i] ?? '');
-                $pakai_imei = (!empty($_POST['pakai_imei'][$i]) || $imei_raw !== '') ? 1 : 0;
-                if ($pakai_imei) {
-                    $raw_lines = preg_split('/\r\n|\r|\n/', $imei_raw);
-                    $lines = array_values(array_filter(array_map('trim', $raw_lines), fn($l) => $l !== ''));
-                    if (count($lines) !== (int)$jml) {
-                        throw new Exception("Jumlah IMEI (" . count($lines) . ") harus sama dengan qty ($jml).");
+                // Unit serial (IMEI): baris grid = qty, kolom IMEI 1 wajib valid Luhn
+                $n_rows = (int)($imei_counts[$i] ?? 0);
+                if ($n_rows > 0) {
+                    $rows1 = array_slice($imei1_all, $imei_row_cursor, $n_rows);
+                    $rows2 = array_slice($imei2_all, $imei_row_cursor, $n_rows);
+                    $rowsS = array_slice($serial_all, $imei_row_cursor, $n_rows);
+                    $imei_row_cursor += $n_rows;
+                    if (count($rows1) !== (int)$jml) {
+                        throw new Exception("Jumlah IMEI (" . count($rows1) . ") harus sama dengan qty ($jml).");
                     }
                     $stImei = $con->prepare("INSERT INTO tb_unit_serial (id_barang, imei, imei2, serial_number, id_gudang, status, id_barang_masuk) VALUES (?, ?, ?, ?, ?, 'tersedia', ?)");
-                    foreach ($lines as $line) {
-                        $parts = array_map('trim', explode(',', $line));
-                        $im1 = $parts[0] ?? '';
-                        $im2 = ($parts[1] ?? '') !== '' ? $parts[1] : null;
-                        $sn  = ($parts[2] ?? '') !== '' ? $parts[2] : null;
+                    for ($r = 0; $r < $n_rows; $r++) {
+                        $im1 = trim((string)$rows1[$r]);
+                        $im2v = trim((string)($rows2[$r] ?? ''));
+                        $snv = trim((string)($rowsS[$r] ?? ''));
+                        $im2 = $im2v !== '' ? $im2v : null;
+                        $sn  = $snv !== '' ? $snv : null;
                         if (!imei_valid($im1)) {
                             throw new Exception("IMEI tidak valid (harus 15 digit Luhn): $im1");
                         }
@@ -132,7 +143,7 @@ if (isset($_POST['tambah'])) {
                     SELECT * FROM tb_vendor_barang 
                     WHERE id_vendor = '$id_vendor' AND id_barang = '$id_barang'
                 ");
-                
+
                 if (mysqli_num_rows($check_vendor_barang) == 0) {
                     $insert_vendor_barang = mysqli_query($con, "
                         INSERT INTO tb_vendor_barang (id_vendor, id_barang, harga_vendor, tanggal_update) 
@@ -153,12 +164,12 @@ if (isset($_POST['tambah'])) {
         if ($query_success) {
             $vendor_name = mysqli_fetch_assoc(mysqli_query($con, "SELECT nama_vendor FROM tb_vendor WHERE id_vendor = '$id_vendor'"))['nama_vendor'];
             $deskripsi_pengeluaran = "Pengadaan barang dari vendor $vendor_name - Kode: $bm_kode";
-            
+
             $pengeluaran_insert = mysqli_query($con, "
                 INSERT INTO tb_pengeluaran (id_karyawan, keperluan, id_opsional, num_opsional, deskripsi, total_pengeluaran, bukti, tanggal) 
                 VALUES ('{$_SESSION['id']}', 'RESTOK', '$id_barang_masuk', '$bm_kode', '$deskripsi_pengeluaran', '$total_harga', 'auto-$bm_kode.txt', '$tanggal')
             ");
-            
+
             if (!$pengeluaran_insert) {
                 $query_success = false;
             }
@@ -186,29 +197,29 @@ if (isset($_POST['tambah'])) {
 // Hapus pengadaan
 if (isset($_GET['act']) && decrypt($_GET['act']) == 'delete' && isset($_GET['id'])) {
     $id = decrypt($_GET['id']);
-    
+
     mysqli_autocommit($con, false);
     $query_success = true;
-    
+
     // Ambil daftar id_barang yang akan dihapus dari detail
     $get_barang_ids = mysqli_query($con, "SELECT id_barang FROM tb_bm_detail WHERE id_barang_masuk = '$id'");
     $barang_ids = [];
     while ($row = mysqli_fetch_assoc($get_barang_ids)) {
         $barang_ids[] = $row['id_barang'];
     }
-    
+
     // Cek apakah ada barang yang sudah terjual
     $barang_terjual = [];
     foreach ($barang_ids as $barang_id) {
         $check_penjualan = mysqli_query($con, "SELECT COUNT(*) as total FROM tb_penjualan WHERE id_barang = '$barang_id'");
         $penjualan_count = mysqli_fetch_assoc($check_penjualan)['total'];
-        
+
         if ($penjualan_count > 0) {
             $barang_info = mysqli_fetch_assoc(mysqli_query($con, "SELECT nama_barang FROM tb_barang WHERE id_barang = '$barang_id'"));
             $barang_terjual[] = $barang_info['nama_barang'];
         }
     }
-    
+
     // Jika ada barang yang sudah terjual, batalkan penghapusan
     if (!empty($barang_terjual)) {
         mysqli_rollback($con);
@@ -217,7 +228,7 @@ if (isset($_GET['act']) && decrypt($_GET['act']) == 'delete' && isset($_GET['id'
         header('Location:../?barang_masuk');
         exit;
     }
-    
+
     // URUTAN PENGHAPUSAN HARUS SESUAI FOREIGN KEY CONSTRAINT
     // 1. Hapus detail barang masuk terlebih dahulu (child table)
     if ($query_success) {
@@ -226,7 +237,7 @@ if (isset($_GET['act']) && decrypt($_GET['act']) == 'delete' && isset($_GET['id'
             $query_success = false;
         }
     }
-    
+
     // 2. Hapus relasi vendor-barang (jika ada)
     if ($query_success) {
         foreach ($barang_ids as $barang_id) {
@@ -240,7 +251,7 @@ if (isset($_GET['act']) && decrypt($_GET['act']) == 'delete' && isset($_GET['id'
             }
         }
     }
-    
+
     // 3. Hapus data barang dari tb_barang (setelah semua referensi dihapus)
     if ($query_success) {
         foreach ($barang_ids as $barang_id) {
@@ -267,7 +278,7 @@ if (isset($_GET['act']) && decrypt($_GET['act']) == 'delete' && isset($_GET['id'
             }
         }
     }
-    
+
     // 4. Hapus pengeluaran terkait
     if ($query_success) {
         $delete_pengeluaran = mysqli_query($con, "DELETE FROM tb_pengeluaran WHERE id_opsional = '$id' AND keperluan = 'RESTOK'");
@@ -275,7 +286,7 @@ if (isset($_GET['act']) && decrypt($_GET['act']) == 'delete' && isset($_GET['id'
             $query_success = false;
         }
     }
-    
+
     // 5. Hapus barang masuk (header)
     if ($query_success) {
         $delete_bm = mysqli_query($con, "DELETE FROM tb_barang_masuk WHERE id_barang_masuk = '$id'");
@@ -283,7 +294,7 @@ if (isset($_GET['act']) && decrypt($_GET['act']) == 'delete' && isset($_GET['id'
             $query_success = false;
         }
     }
-    
+
     if ($query_success) {
         mysqli_commit($con);
         $_SESSION['success'] = 'Data pengadaan dan semua barang terkait berhasil dihapus';
@@ -291,9 +302,8 @@ if (isset($_GET['act']) && decrypt($_GET['act']) == 'delete' && isset($_GET['id'
         mysqli_rollback($con);
         $_SESSION['error'] = 'Gagal menghapus data pengadaan';
     }
-    
+
     mysqli_autocommit($con, true);
     header('Location:../?barang_masuk');
     exit;
 }
-?>
