@@ -215,3 +215,32 @@ function generateUniqueCode()
 
     return $code;
 }
+
+function normalisasi_telp(string $no): string {
+    $d = preg_replace('/\D/', '', $no);
+    if ($d === '') return '';
+    if ($d[0] === '0') {
+        $d = '62' . substr($d, 1);
+    }
+    return $d;
+}
+
+function wa_link(string $no, string $pesan): string {
+    $n = normalisasi_telp($no);
+    return 'https://wa.me/' . $n . '?text=' . rawurlencode($pesan);
+}
+
+function nomor_berikut(mysqli $con, string $nama, int $tahun): int {
+    $st = $con->prepare("INSERT INTO tb_counter (nama, tahun, nilai) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE nilai = nilai + 1");
+    $st->bind_param('si', $nama, $tahun);
+    if (!$st->execute()) {
+        throw new Exception('Gagal generate nomor: ' . $st->error);
+    }
+    $st->close();
+    $st2 = $con->prepare("SELECT nilai FROM tb_counter WHERE nama = ? AND tahun = ?");
+    $st2->bind_param('si', $nama, $tahun);
+    $st2->execute();
+    $val = (int)$st2->get_result()->fetch_assoc()['nilai'];
+    $st2->close();
+    return $val;
+}

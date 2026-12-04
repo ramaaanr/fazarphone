@@ -24,6 +24,27 @@ if (isset($_GET['backup_app'])) {
 } else if (isset($_GET['hadiah'])) {
     $master = $hadiah = true;
     $views = 'views/master/hadiah.php';
+} else if (isset($_GET['gudang'])) {
+    $master = $gudang = true;
+    $views = 'views/master/gudang.php';
+} else if (isset($_GET['transfer_gudang'])) {
+    $barang = $transfer_gudang = true;
+    $views = 'views/stok/transfer_gudang.php';
+} else if (isset($_GET['servis_detail'])) {
+    $transaksi = $perbaikan = true;
+    $views = 'views/transaksi/servis_detail.php';
+} else if (isset($_GET['piutang_hutang'])) {
+    $transaksi = $piutang_hutang = true;
+    $views = 'views/transaksi/piutang_hutang.php';
+} else if (isset($_GET['garansi'])) {
+    $transaksi = $garansi = true;
+    $views = 'views/garansi/garansi.php';
+} else if (isset($_GET['retur_penjualan'])) {
+    $transaksi = $retur_penjualan = true;
+    $views = 'views/transaksi/retur_penjualan.php';
+} else if (isset($_GET['tagihan_garansi'])) {
+    $tagihan_garansi = true;
+    $views = 'views/pelanggan/tagihan_garansi.php';
 } else if (isset($_GET['penjualan'])) {
     $transaksi = $penjualan = true;
     $views = 'views/transaksi/penjualan.php';
@@ -65,6 +86,15 @@ if (isset($_GET['backup_app'])) {
 } else if (isset($_GET['lap_redeem'])) {
     $laporan = $lap_redeem = true;
     $views = 'views/laporan/lap_redeem.php';
+} else if (isset($_GET['jurnal_umum'])) {
+    $keuangan = $jurnal_umum = true;
+    $views = 'views/keuangan/jurnal_umum.php';
+} else if (isset($_GET['kas_arus_kas'])) {
+    $keuangan = $kas_arus_kas = true;
+    $views = 'views/keuangan/kas_arus_kas.php';
+} else if (isset($_GET['pengaturan_keuangan'])) {
+    $keuangan = $pengaturan_keuangan = true;
+    $views = 'views/keuangan/pengaturan_keuangan.php';
 } else if (isset($_GET['riwayat_pembelian'])) {
     // Halaman khusus pelanggan
     $riwayat_pembelian = true;

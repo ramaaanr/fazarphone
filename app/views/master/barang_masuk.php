@@ -203,6 +203,14 @@ $default_bm_kode = "FZRPHONE-{$current_year}{$next_purchase_code}";
                             <textarea class="form-control" name="deskripsi_barang[]" rows="2" placeholder="Deskripsi barang" ${isViewMode ? 'readonly' : 'required'}>${deskripsi}</textarea>
                         </div>
                     </div>
+                    ${!isViewMode ? `
+                    <div class="col-md-12">
+                        <div class="form-check mb-2">
+                            <input type="checkbox" class="form-check-input" name="pakai_imei[]" value="1" id="imei_chk_${cardId}">
+                            <label class="form-check-label" for="imei_chk_${cardId}">Barang berserial (wajib isi IMEI sejumlah Qty, satu per baris: <code>imei[,imei2[,serial]]</code>)</label>
+                        </div>
+                        <textarea class="form-control" name="imei_list[]" rows="2" placeholder="Contoh: 490154203237518"></textarea>
+                    </div>` : ''}
                 </div>
             </div>
         </div>
@@ -531,6 +539,17 @@ $default_bm_kode = "FZRPHONE-{$current_year}{$next_purchase_code}";
                             <div class="form-group">
                                 <label>Tanggal Pengadaan</label>
                                 <input type="date" name="tanggal" class="form-control" value="<?= date('Y-m-d'); ?>" required>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>Gudang Tujuan</label>
+                                <select name="id_gudang" class="form-control" required>
+                                    <?php $gdg = mysqli_query($con, "SELECT id_gudang, nama FROM tb_gudang WHERE aktif = 1 ORDER BY id_gudang ASC");
+                                    while ($g = mysqli_fetch_assoc($gdg)): ?>
+                                        <option value="<?= (int)$g['id_gudang']; ?>" <?= (int)$g['id_gudang'] === 1 ? 'selected' : ''; ?>><?= htmlspecialchars($g['nama']); ?></option>
+                                    <?php endwhile; ?>
+                                </select>
                             </div>
                         </div>
                     </div>

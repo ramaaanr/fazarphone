@@ -2,11 +2,14 @@
 session_start();
 include('../config/conn.php');
 include('../config/function.php');
+include('../config/stok.php');
+include('../config/imei.php');
 
 if (isset($_POST['tambah'])) {
     $bm_kode        = $_POST['bm_kode'];
     $id_vendor      = $_POST['id_vendor'];
     $tanggal        = $_POST['tanggal'];
+    $id_gudang      = (int)($_POST['id_gudang'] ?? 1);
     
     // Data barang baru
     $kode_barang    = $_POST['kode_barang'];
@@ -62,7 +65,7 @@ if (isset($_POST['tambah'])) {
                 INSERT INTO tb_barang 
                 (kode_barang, nama_barang, id_jenis, point_barang, deskripsi_barang, harga_beli, harga_jual, stok_barang) 
                 VALUES 
-                ('$kode', '$nama', '$jenis', '$point', '$deskripsi', '$h_beli', '$h_jual', '$jml')
+                ('$kode', '$nama', '$jenis', '$point', '$deskripsi', '$h_beli', '$h_jual', '0')
             ");
 
             if (!$insert_barang) {
@@ -80,6 +83,43 @@ if (isset($_POST['tambah'])) {
             ");
 
             if (!$insert_detail) {
+                $query_success = false;
+                break;
+            }
+
+            try {
+                stok_ubah($con, (int)$id_barang, $id_gudang, (int)$jml, 'barang_masuk', (int)$id_barang_masuk, "Barang Masuk $bm_kode", $_SESSION['id_karyawan'] ?? null);
+
+                $imei_raw = trim($_POST['imei_list'][$i] ?? '');
+                $pakai_imei = (!empty($_POST['pakai_imei'][$i]) || $imei_raw !== '') ? 1 : 0;
+                if ($pakai_imei) {
+                    $raw_lines = preg_split('/\r\n|\r|\n/', $imei_raw);
+                    $lines = array_values(array_filter(array_map('trim', $raw_lines), fn($l) => $l !== ''));
+                    if (count($lines) !== (int)$jml) {
+                        throw new Exception("Jumlah IMEI (" . count($lines) . ") harus sama dengan qty ($jml).");
+                    }
+                    $stImei = $con->prepare("INSERT INTO tb_unit_serial (id_barang, imei, imei2, serial_number, id_gudang, status, id_barang_masuk) VALUES (?, ?, ?, ?, ?, 'tersedia', ?)");
+                    foreach ($lines as $line) {
+                        $parts = array_map('trim', explode(',', $line));
+                        $im1 = $parts[0] ?? '';
+                        $im2 = ($parts[1] ?? '') !== '' ? $parts[1] : null;
+                        $sn  = ($parts[2] ?? '') !== '' ? $parts[2] : null;
+                        if (!imei_valid($im1)) {
+                            throw new Exception("IMEI tidak valid (harus 15 digit Luhn): $im1");
+                        }
+                        if ($im2 !== null && !imei_valid($im2)) {
+                            throw new Exception("IMEI 2 tidak valid (harus 15 digit Luhn): $im2");
+                        }
+                        imei_cek_unik($con, ['imei' => $im1, 'imei2' => $im2, 'serial_number' => $sn]);
+                        $stImei->bind_param('isssii', $id_barang, $im1, $im2, $sn, $id_gudang, $id_barang_masuk);
+                        if (!$stImei->execute()) {
+                            throw new Exception('Gagal menyimpan unit serial: ' . $stImei->error);
+                        }
+                    }
+                    $stImei->close();
+                }
+            } catch (Exception $e) {
+                $_SESSION['error'] = $e->getMessage();
                 $query_success = false;
                 break;
             }
@@ -203,6 +243,22 @@ if (isset($_GET['act']) && decrypt($_GET['act']) == 'delete' && isset($_GET['id'
     // 3. Hapus data barang dari tb_barang (setelah semua referensi dihapus)
     if ($query_success) {
         foreach ($barang_ids as $barang_id) {
+            try {
+                $q_bm = $con->prepare("SELECT bm.id_gudang, d.jumlah FROM tb_bm_detail d JOIN tb_barang_masuk bm ON bm.id_barang_masuk = d.id_barang_masuk WHERE d.id_barang_masuk = ? AND d.id_barang = ?");
+                $q_bm->bind_param('ii', $id, $barang_id);
+                $q_bm->execute();
+                if ($rbm = $q_bm->get_result()->fetch_assoc()) {
+                    stok_ubah($con, (int)$barang_id, (int)$rbm['id_gudang'], -(int)$rbm['jumlah'], 'barang_masuk', (int)$id, 'Hapus Barang Masuk', $_SESSION['id_karyawan'] ?? null);
+                }
+                $q_bm->close();
+                $del_sg = $con->prepare("DELETE FROM tb_stok_gudang WHERE id_barang = ?");
+                $del_sg->bind_param('i', $barang_id);
+                $del_sg->execute();
+                $del_sg->close();
+            } catch (Exception $e) {
+                $query_success = false;
+                break;
+            }
             $delete_barang = mysqli_query($con, "DELETE FROM tb_barang WHERE id_barang = '$barang_id'");
             if (!$delete_barang) {
                 $query_success = false;

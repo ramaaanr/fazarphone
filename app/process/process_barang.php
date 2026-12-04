@@ -5,21 +5,34 @@ include('../config/function.php');
 
 // Tambah Barang
 if (isset($_POST['tambah'])) {
-    $kode_barang      = $_POST['kode_barang'];
-    $nama_barang      = $_POST['nama_barang'];
-    $id_jenis         = $_POST['id_jenis'];
-    $deskripsi_barang = $_POST['deskripsi_barang'];
-    $point_barang     = $_POST['point_barang'];
-    $stok_barang        = $_POST['stok_barang'];
-    $harga_beli       = $_POST['harga_beli'];
-    $harga_jual       = $_POST['harga_jual'];
+    $kode_barang        = $_POST['kode_barang'] ?? '';
+    $nama_barang        = $_POST['nama_barang'] ?? '';
+    $id_jenis           = (int)($_POST['id_jenis'] ?? 0);
+    $deskripsi_barang   = $_POST['deskripsi_barang'] ?? '';
+    $point_barang       = (int)($_POST['point_barang'] ?? 0);
+    $harga_beli         = $_POST['harga_beli'] ?? '0';
+    $harga_jual         = $_POST['harga_jual'] ?? '0';
+    $warna              = trim($_POST['warna'] ?? '') ?: null;
+    $kapasitas          = trim($_POST['kapasitas'] ?? '') ?: null;
+    $pakai_imei         = isset($_POST['pakai_imei']) ? 1 : 0;
+    $masa_garansi_bulan = (int)($_POST['masa_garansi_bulan'] ?? 0);
+    $stok_minimum       = ($_POST['stok_minimum'] ?? '') !== '' ? (int)$_POST['stok_minimum'] : null;
 
-    $insert = mysqli_query($con, "
-        INSERT INTO tb_barang 
-        (kode_barang, nama_barang, id_jenis, point_barang, deskripsi_barang, harga_beli, harga_jual, stok_barang) 
-        VALUES 
-        ('$kode_barang', '$nama_barang', '$id_jenis', '$point_barang', '$deskripsi_barang', '$harga_beli', '$harga_jual', '$stok_barang')
-    ") or die(mysqli_error($con));
+    $stmt = $con->prepare(
+        "INSERT INTO tb_barang (kode_barang, nama_barang, id_jenis, point_barang, deskripsi_barang, harga_beli, harga_jual, stok_barang, warna, kapasitas, pakai_imei, masa_garansi_bulan)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)"
+    );
+    $stmt->bind_param('ssiisssssii', $kode_barang, $nama_barang, $id_jenis, $point_barang, $deskripsi_barang, $harga_beli, $harga_jual, $warna, $kapasitas, $pakai_imei, $masa_garansi_bulan);
+    $insert = $stmt->execute();
+    $new_id = $con->insert_id;
+    $stmt->close();
+
+    if ($insert && $stok_minimum !== null) {
+        $stMin = $con->prepare("INSERT INTO tb_stok_gudang (id_barang, id_gudang, stok, stok_minimum) VALUES (?, 1, 0, ?) ON DUPLICATE KEY UPDATE stok_minimum = VALUES(stok_minimum)");
+        $stMin->bind_param('ii', $new_id, $stok_minimum);
+        $stMin->execute();
+        $stMin->close();
+    }
 
     $_SESSION[$insert ? 'success' : 'error'] = $insert ? 'Berhasil menambahkan data barang' : 'Gagal menambahkan data barang';
     
@@ -37,28 +50,34 @@ if (isset($_POST['tambah'])) {
 
 // Ubah Barang
 if (isset($_POST['ubah'])) {
-    $id               = $_POST['id'];
-    $kode_barang      = $_POST['kode_barang'];
-    $nama_barang      = $_POST['nama_barang'];
-    $id_jenis         = $_POST['id_jenis'];
-    $deskripsi_barang = $_POST['deskripsi_barang'];
-    $point_barang     = $_POST['point_barang'];
-    $stok_barang        = $_POST['stok_barang'];
-    $harga_beli       = $_POST['harga_beli'];
-    $harga_jual       = $_POST['harga_jual'];
+    $id                 = (int)($_POST['id'] ?? 0);
+    $kode_barang        = $_POST['kode_barang'] ?? '';
+    $nama_barang        = $_POST['nama_barang'] ?? '';
+    $id_jenis           = (int)($_POST['id_jenis'] ?? 0);
+    $deskripsi_barang   = $_POST['deskripsi_barang'] ?? '';
+    $point_barang       = (int)($_POST['point_barang'] ?? 0);
+    $harga_beli         = $_POST['harga_beli'] ?? '0';
+    $harga_jual         = $_POST['harga_jual'] ?? '0';
+    $warna              = trim($_POST['warna'] ?? '') ?: null;
+    $kapasitas          = trim($_POST['kapasitas'] ?? '') ?: null;
+    $pakai_imei         = isset($_POST['pakai_imei']) ? 1 : 0;
+    $masa_garansi_bulan = (int)($_POST['masa_garansi_bulan'] ?? 0);
+    $stok_minimum       = ($_POST['stok_minimum'] ?? '') !== '' ? (int)$_POST['stok_minimum'] : null;
 
-    $update = mysqli_query($con, "
-        UPDATE tb_barang SET 
-            kode_barang='$kode_barang', 
-            nama_barang='$nama_barang', 
-            id_jenis='$id_jenis', 
-            point_barang='$point_barang',
-            deskripsi_barang='$deskripsi_barang', 
-            harga_beli='$harga_beli', 
-            harga_jual='$harga_jual', 
-            stok_barang='$stok_barang'
-        WHERE id_barang='$id'
-    ") or die(mysqli_error($con));
+    $stmt = $con->prepare(
+        "UPDATE tb_barang SET kode_barang=?, nama_barang=?, id_jenis=?, point_barang=?, deskripsi_barang=?, harga_beli=?, harga_jual=?, warna=?, kapasitas=?, pakai_imei=?, masa_garansi_bulan=?
+         WHERE id_barang=?"
+    );
+    $stmt->bind_param('ssiisssssiii', $kode_barang, $nama_barang, $id_jenis, $point_barang, $deskripsi_barang, $harga_beli, $harga_jual, $warna, $kapasitas, $pakai_imei, $masa_garansi_bulan, $id);
+    $update = $stmt->execute();
+    $stmt->close();
+
+    if ($update) {
+        $stMin = $con->prepare("INSERT INTO tb_stok_gudang (id_barang, id_gudang, stok, stok_minimum) VALUES (?, 1, 0, ?) ON DUPLICATE KEY UPDATE stok_minimum = VALUES(stok_minimum)");
+        $stMin->bind_param('ii', $id, $stok_minimum);
+        $stMin->execute();
+        $stMin->close();
+    }
 
     $_SESSION[$update ? 'success' : 'error'] = $update ? 'Berhasil mengubah data barang' : 'Gagal mengubah data barang';
     

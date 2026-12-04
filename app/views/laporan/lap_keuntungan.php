@@ -1,135 +1,82 @@
 <?php
-// Cegah akses langsung ke file ini - hanya boleh melalui index.php
-if (!defined('MAIN_ACCESS')) {
-    header('Location: ../../index.php');
-    exit();
+hakAkses(['admin']);
+
+$tgl_awal = $_GET['tgl_awal'] ?? date('Y-m-01');
+$tgl_akhir = $_GET['tgl_akhir'] ?? date('Y-m-d');
+
+$stmt = $con->prepare("SELECT kode_akun, COALESCE(SUM(debit),0) AS d, COALESCE(SUM(kredit),0) AS k FROM vw_jurnal WHERE tanggal BETWEEN ? AND ? GROUP BY kode_akun");
+$stmt->bind_param('ss', $tgl_awal, $tgl_akhir);
+$stmt->execute();
+$res = $stmt->get_result();
+$akun = [];
+while ($r = $res->fetch_assoc()) {
+    $akun[$r['kode_akun']] = ['d' => (float)$r['d'], 'k' => (float)$r['k']];
 }
+$stmt->close();
 
-hakAkses(['admin', 'kasir']);
+$net_cr = fn($k) => ($akun[$k]['k'] ?? 0) - ($akun[$k]['d'] ?? 0);
+$net_dr = fn($k) => ($akun[$k]['d'] ?? 0) - ($akun[$k]['k'] ?? 0);
+
+$penjualan = $net_cr('4-1000');
+$retur_penjualan = $net_dr('4-1100');
+$penjualan_bersih = $penjualan - $retur_penjualan;
+$pendapatan_servis = $net_cr('4-2000');
+$total_pendapatan = $penjualan_bersih + $pendapatan_servis;
+
+$hpp_penjualan = $net_dr('5-1000');
+$hpp_servis = $net_dr('5-2000');
+$beban_garansi = $net_dr('5-3000');
+$laba_kotor = $total_pendapatan - $hpp_penjualan - $hpp_servis - $beban_garansi;
+
+$beban_logistik = $net_dr('6-1000');
+$beban_akomodasi = $net_dr('6-2000');
+$beban_sparepart = $net_dr('6-3000');
+$beban_lainnya = $net_dr('6-9000');
+$total_beban = $beban_logistik + $beban_akomodasi + $beban_sparepart + $beban_lainnya;
+$laba_bersih = $laba_kotor - $total_beban;
 ?>
-<!-- Begin Page Content -->
 <div class="container-fluid">
-
-    <!-- Page Heading -->
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
         <h1 class="h3 mb-0 text-gray-800">Laporan Laba Rugi</h1>
     </div>
 
-    <!-- Filter Form -->
-    <div class="card shadow mb-4">
+    <div class="card shadow mb-4" style="max-width: 700px;">
         <div class="card-body">
-            <form method="post">
-                <div class="row">
-                    <div class="col-md-4">
-                        <div class="form-group">
-                            <label for="tanggal_awal">Tanggal Awal</label>
-                            <input type="date" name="tanggal_awal" id="tanggal_awal" class="form-control"
-                                value="<?= $_POST['tanggal_awal'] ?? date('Y-m-01'); ?>">
-                        </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="form-group">
-                            <label for="tanggal_akhir">Tanggal Akhir</label>
-                            <input type="date" name="tanggal_akhir" id="tanggal_akhir" class="form-control"
-                                value="<?= $_POST['tanggal_akhir'] ?? date('Y-m-d'); ?>">
-                        </div>
-                    </div>
-                    <div class="col-md-4">
-                        <label>&nbsp;</label>
-                        <div class="d-block">
-                            <button type="submit" class="btn btn-primary"><i class="fas fa-filter"></i> Tampilkan</button>
-                        </div>
-                    </div>
-                </div>
+            <form method="GET" class="form-inline mb-4">
+                <input type="hidden" name="lap_keuntungan" value="1">
+                <label class="mr-2">Dari:</label>
+                <input type="date" name="tgl_awal" class="form-control mr-3" value="<?= htmlspecialchars($tgl_awal); ?>">
+                <label class="mr-2">Sampai:</label>
+                <input type="date" name="tgl_akhir" class="form-control mr-3" value="<?= htmlspecialchars($tgl_akhir); ?>">
+                <button type="submit" class="btn btn-primary">Filter</button>
             </form>
-            
-            <!-- Tombol Cetak -->
-            <div class="mt-3">
-                <form action="<?= base_url(); ?>process/cetak_keuntungan.php" method="post" target="_blank">
-                    <input type="hidden" name="tanggal_awal" value="<?= $_POST['tanggal_awal'] ?? date('Y-m-01'); ?>">
-                    <input type="hidden" name="tanggal_akhir" value="<?= $_POST['tanggal_akhir'] ?? date('Y-m-d'); ?>">
-                    <button type="submit" class="btn btn-info"><i class="fas fa-print"></i> Cetak Laporan</button>
-                </form>
-            </div>
+
+            <table class="table table-sm table-bordered">
+                <tr class="table-light"><th colspan="2">Pendapatan</th></tr>
+                <tr><td>Penjualan (4-1000)</td><td class="text-right">Rp <?= number_format($penjualan, 0, ',', '.'); ?></td></tr>
+                <tr><td>Retur Penjualan (4-1100)</td><td class="text-right text-danger">(Rp <?= number_format($retur_penjualan, 0, ',', '.'); ?>)</td></tr>
+                <tr class="font-weight-bold"><td>Penjualan Bersih</td><td class="text-right">Rp <?= number_format($penjualan_bersih, 0, ',', '.'); ?></td></tr>
+                <tr><td>Pendapatan Servis (4-2000)</td><td class="text-right">Rp <?= number_format($pendapatan_servis, 0, ',', '.'); ?></td></tr>
+                <tr class="font-weight-bold"><td>Total Pendapatan</td><td class="text-right">Rp <?= number_format($total_pendapatan, 0, ',', '.'); ?></td></tr>
+
+                <tr class="table-light"><th colspan="2">Harga Pokok Penjualan &amp; Garansi</th></tr>
+                <tr><td>HPP Penjualan (5-1000)</td><td class="text-right text-danger">(Rp <?= number_format($hpp_penjualan, 0, ',', '.'); ?>)</td></tr>
+                <tr><td>HPP Servis (5-2000)</td><td class="text-right text-danger">(Rp <?= number_format($hpp_servis, 0, ',', '.'); ?>)</td></tr>
+                <tr><td>Beban Garansi (5-3000)</td><td class="text-right text-danger">(Rp <?= number_format($beban_garansi, 0, ',', '.'); ?>)</td></tr>
+                <tr class="font-weight-bold bg-light"><td>Laba Kotor</td><td class="text-right">Rp <?= number_format($laba_kotor, 0, ',', '.'); ?></td></tr>
+
+                <tr class="table-light"><th colspan="2">Beban Operasional</th></tr>
+                <tr><td>Beban Logistik (6-1000)</td><td class="text-right text-danger">(Rp <?= number_format($beban_logistik, 0, ',', '.'); ?>)</td></tr>
+                <tr><td>Beban Akomodasi (6-2000)</td><td class="text-right text-danger">(Rp <?= number_format($beban_akomodasi, 0, ',', '.'); ?>)</td></tr>
+                <tr><td>Beban Sparepart (6-3000)</td><td class="text-right text-danger">(Rp <?= number_format($beban_sparepart, 0, ',', '.'); ?>)</td></tr>
+                <tr><td>Beban Lainnya (6-9000)</td><td class="text-right text-danger">(Rp <?= number_format($beban_lainnya, 0, ',', '.'); ?>)</td></tr>
+                <tr class="font-weight-bold"><td>Total Beban</td><td class="text-right text-danger">(Rp <?= number_format($total_beban, 0, ',', '.'); ?>)</td></tr>
+
+                <tr class="font-weight-bold table-success">
+                    <td>Laba Bersih</td>
+                    <td class="text-right">Rp <?= number_format($laba_bersih, 0, ',', '.'); ?></td>
+                </tr>
+            </table>
         </div>
     </div>
-
-    <!-- Data Table -->
-    <div class="card shadow mb-4">
-        <div class="card-body">
-            <?php
-            // Ambil data untuk perhitungan laba rugi
-            $tanggal_awal = $_POST['tanggal_awal'] ?? date('Y-m-01');
-            $tanggal_akhir = $_POST['tanggal_akhir'] ?? date('Y-m-d');
-
-            // Total pengeluaran
-            $query_pengeluaran = mysqli_query($con, "SELECT SUM(total_pengeluaran) AS total_pengeluaran FROM tb_pengeluaran 
-                WHERE tanggal BETWEEN '$tanggal_awal' AND '$tanggal_akhir'");
-            $data_pengeluaran = mysqli_fetch_assoc($query_pengeluaran);
-            $total_pengeluaran = $data_pengeluaran['total_pengeluaran'] ?? 0;
-
-            // Total penjualan
-            $query_penjualan = mysqli_query($con, "SELECT SUM(total_bayar) AS total_penjualan FROM tb_penjualan 
-                WHERE tanggal BETWEEN '$tanggal_awal' AND '$tanggal_akhir'");
-            $data_penjualan = mysqli_fetch_assoc($query_penjualan);
-            $total_penjualan = $data_penjualan['total_penjualan'] ?? 0;
-
-            // Total perbaikan
-            $query_perbaikan = mysqli_query($con, "SELECT SUM(p.harga_perbaikan + COALESCE(p.harga_sparepart, 0)) AS total_perbaikan 
-                FROM tb_perbaikan p
-                WHERE p.tanggal BETWEEN '$tanggal_awal' AND '$tanggal_akhir' AND p.status_perbaikan = 'selesai'");
-            $data_perbaikan = mysqli_fetch_assoc($query_perbaikan);
-            $total_perbaikan = $data_perbaikan['total_perbaikan'] ?? 0;
-
-            // Total pemasukan
-            $total_pemasukan = $total_penjualan + $total_perbaikan;
-
-            // Laba bersih
-            $laba_bersih = $total_pemasukan - $total_pengeluaran;
-            ?>
-            
-            <div class="table-responsive">
-                <table class="table table-bordered">
-                    <thead class="bg-light">
-                        <tr>
-                            <th width="60%">Keterangan</th>
-                            <th width="40%">Jumlah</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td><strong>PEMASUKAN</strong></td>
-                            <td></td>
-                        </tr>
-                        <tr>
-                            <td>Total Penjualan</td>
-                            <td>Rp. <?= number_format($total_penjualan, 0, ',', '.'); ?></td>
-                        </tr>
-                        <tr>
-                            <td>Total Perbaikan</td>
-                            <td>Rp. <?= number_format($total_perbaikan, 0, ',', '.'); ?></td>
-                        </tr>
-                        <tr class="bg-light">
-                            <td><strong>Total Pemasukan</strong></td>
-                            <td><strong>Rp. <?= number_format($total_pemasukan, 0, ',', '.'); ?></strong></td>
-                        </tr>
-                        <tr>
-                            <td><strong>PENGELUARAN</strong></td>
-                            <td></td>
-                        </tr>
-                        <tr>
-                            <td>Total Pengeluaran</td>
-                            <td>Rp. <?= number_format($total_pengeluaran, 0, ',', '.'); ?></td>
-                        </tr>
-                        <tr class="<?= $laba_bersih >= 0 ? 'table-success' : 'table-danger'; ?>">
-                            <td><strong><?= $laba_bersih >= 0 ? 'LABA BERSIH' : 'RUGI'; ?></strong></td>
-                            <td><strong>Rp. <?= number_format(abs($laba_bersih), 0, ',', '.'); ?></strong></td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
 </div>
-<!-- /.container-fluid -->

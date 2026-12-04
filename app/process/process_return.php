@@ -2,6 +2,7 @@
 session_start();
 include('../config/conn.php');
 include('../config/function.php');
+include('../config/stok.php');
 
 // Proses tambah data return
 if (isset($_POST['tambah'])) {
@@ -15,20 +16,20 @@ if (isset($_POST['tambah'])) {
     $query_success = true;
 
     // Cek stok barang terlebih dahulu
-    $check_stok = mysqli_query($con, "SELECT stok_barang FROM tb_barang WHERE id_barang = '$id_barang'");
-    $stok_data = mysqli_fetch_assoc($check_stok);
-    $stok_tersedia = $stok_data['stok_barang'];
+    $id_gudang = (int)($_POST['id_gudang'] ?? 1);
+    $stok_tersedia = stok_tersedia($con, (int)$id_barang, $id_gudang);
 
     if ($jumlah_return > $stok_tersedia) {
+        mysqli_rollback($con);
+        mysqli_autocommit($con, true);
         $_SESSION['error'] = 'Gagal! Jumlah return (' . $jumlah_return . ') melebihi stok tersedia (' . $stok_tersedia . ')';
         header('Location:../index.php?return');
         exit;
     }
 
     // Insert data return
-    $insert = mysqli_query($con, "INSERT INTO tb_return (id_barang, id_vendor, tanggal_return, alasan_return, jumlah_return) 
-                                  VALUES ('$id_barang', '$id_vendor', '$tanggal_return', '$alasan_return', '$jumlah_return')")
-                                  or die(mysqli_error($con));
+    $insert = mysqli_query($con, "INSERT INTO tb_return (id_barang, id_gudang, id_vendor, tanggal_return, alasan_return, jumlah_return) 
+                                  VALUES ('$id_barang', '$id_gudang', '$id_vendor', '$tanggal_return', '$alasan_return', '$jumlah_return')");
 
     if (!$insert) {
         $query_success = false;
@@ -36,10 +37,10 @@ if (isset($_POST['tambah'])) {
 
     // Update stok barang (kurangi stok)
     if ($query_success) {
-        $new_stok = $stok_tersedia - $jumlah_return;
-        $update_stok = mysqli_query($con, "UPDATE tb_barang SET stok_barang = '$new_stok' WHERE id_barang = '$id_barang'")
-                                          or die(mysqli_error($con));
-        if (!$update_stok) {
+        $id_return_baru = mysqli_insert_id($con);
+        try {
+            stok_ubah($con, (int)$id_barang, $id_gudang, -(int)$jumlah_return, 'retur_vendor', (int)$id_return_baru, 'Retur Vendor', $_SESSION['id_karyawan'] ?? null);
+        } catch (Exception $e) {
             $query_success = false;
         }
     }
@@ -163,8 +164,9 @@ if (decrypt($_GET['act']) == 'delete' && isset($_GET['id']) != "") {
         $jumlah_return = $return_info['jumlah_return'];
         
         // Kembalikan stok barang
-        $kembalikan_stok = mysqli_query($con, "UPDATE tb_barang SET stok_barang = stok_barang + '$jumlah_return' WHERE id_barang = '$id_barang'");
-        if (!$kembalikan_stok) {
+        try {
+            stok_ubah($con, (int)$id_barang, (int)($return_info['id_gudang'] ?? 1), (int)$jumlah_return, 'retur_vendor', (int)$id, 'Hapus Retur Vendor', $_SESSION['id_karyawan'] ?? null);
+        } catch (Exception $e) {
             $query_success = false;
         }
         

@@ -85,26 +85,21 @@ while ($row = mysqli_fetch_assoc($resultVendor)) {
     $dataVendor[] = (float)$row['total_pembelian'];
 }
 
-// 5. Data keuntungan bulanan (penjualan - pembelian) dengan filter tahun
-$queryKeuntungan = "SELECT 
-    MONTH(p.tanggal) as bulan,
-    SUM(CAST(p.total_bayar AS DECIMAL)) as total_penjualan,
-    IFNULL(pengeluaran.total_pengeluaran, 0) as total_pengeluaran
-FROM tb_penjualan p
-LEFT JOIN (
-    SELECT MONTH(tanggal) as bulan, SUM(CAST(total_pengeluaran AS DECIMAL)) as total_pengeluaran 
-    FROM tb_pengeluaran 
-    WHERE YEAR(tanggal) = $selectedYear
-    GROUP BY MONTH(tanggal)
-) pengeluaran ON MONTH(p.tanggal) = pengeluaran.bulan
-WHERE YEAR(p.tanggal) = $selectedYear
-GROUP BY MONTH(p.tanggal)";
-$resultKeuntungan = mysqli_query($con, $queryKeuntungan);
+// 5. Data keuntungan bulanan dari vw_jurnal dengan filter tahun
+$stmtKeuntungan = $con->prepare("SELECT MONTH(tanggal) AS bulan,
+    COALESCE(SUM(CASE WHEN kode_akun LIKE '4-%' THEN kredit - debit ELSE 0 END), 0)
+    - COALESCE(SUM(CASE WHEN kode_akun LIKE '5-%' OR kode_akun LIKE '6-%' THEN debit - kredit ELSE 0 END), 0) AS laba
+FROM vw_jurnal
+WHERE YEAR(tanggal) = ?
+GROUP BY MONTH(tanggal)");
+$stmtKeuntungan->bind_param('i', $selectedYear);
+$stmtKeuntungan->execute();
+$resultKeuntungan = $stmtKeuntungan->get_result();
 $dataKeuntungan = [];
-while ($row = mysqli_fetch_assoc($resultKeuntungan)) {
-    $keuntungan = (float)$row['total_penjualan'] - (float)$row['total_pengeluaran'];
-    $dataKeuntungan[(int)$row['bulan']] = $keuntungan;
+while ($row = $resultKeuntungan->fetch_assoc()) {
+    $dataKeuntungan[(int)$row['bulan']] = (float)$row['laba'];
 }
+$stmtKeuntungan->close();
 
 $dataKeuntunganLengkap = [];
 $hasNegativeProfit = false;
@@ -223,6 +218,40 @@ while ($row = mysqli_fetch_assoc($resultStatusPerbaikan)) {
         </div>
 
     <!-- Chart 5: (dihapus, hanya 4 chart) -->
+    </div>
+
+    <?php
+    include_once(__DIR__ . '/../config/stok.php');
+    $stok_min_list = stok_di_bawah_minimum($con);
+    ?>
+    <div class="card shadow mb-4">
+        <div class="card-header py-3 d-flex justify-content-between align-items-center">
+            <h6 class="m-0 font-weight-bold text-danger">Stok di Bawah Minimum (<?= count($stok_min_list); ?>)</h6>
+            <a href="?lap_stok&di_bawah_min=1" class="btn btn-sm btn-outline-danger">Lihat Semua</a>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered mb-0">
+                    <thead class="thead-light">
+                        <tr><th>Barang</th><th>Gudang</th><th class="text-right">Stok</th><th class="text-right">Minimum</th></tr>
+                    </thead>
+                    <tbody>
+                        <?php if (empty($stok_min_list)): ?>
+                            <tr><td colspan="4" class="text-center text-muted py-2">Semua stok aman di atas minimum.</td></tr>
+                        <?php else: ?>
+                            <?php foreach (array_slice($stok_min_list, 0, 10) as $sm): ?>
+                                <tr>
+                                    <td><?= htmlspecialchars($sm['kode_barang'] . ' - ' . $sm['nama_barang']); ?></td>
+                                    <td><?= htmlspecialchars($sm['nama_gudang']); ?></td>
+                                    <td class="text-right text-danger font-weight-bold"><?= (int)$sm['stok']; ?></td>
+                                    <td class="text-right"><?= (int)$sm['minimum']; ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
     </div>
 
 </div>

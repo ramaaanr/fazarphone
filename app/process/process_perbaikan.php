@@ -2,36 +2,28 @@
 session_start();
 include('../config/conn.php');
 include('../config/function.php');
+include('../config/stok.php');
 
 // Fungsi untuk mengurangi stok sparepart
 function kurangiStokSparepart($con, $nama_sparepart) {
     if (empty($nama_sparepart)) return true;
     
     // Cari barang sparepart berdasarkan nama (ambil yang stoknya > 0 terlebih dahulu)
-    $check_stok = mysqli_query($con, "
-        SELECT id_barang, stok_barang 
-        FROM tb_barang 
-        WHERE nama_barang = '" . mysqli_real_escape_string($con, $nama_sparepart) . "' 
-        AND id_jenis = 1 
-        AND stok_barang > 0 
-        ORDER BY stok_barang DESC
-        LIMIT 1
+    $stmt = $con->prepare("
+        SELECT b.id_barang, sg.id_gudang
+        FROM tb_barang b
+        JOIN tb_stok_gudang sg ON sg.id_barang = b.id_barang
+        WHERE b.nama_barang = ? AND b.id_jenis = 1 AND sg.stok > 0
+        ORDER BY sg.stok DESC LIMIT 1
     ");
-    
-    if (mysqli_num_rows($check_stok) > 0) {
-        $barang = mysqli_fetch_array($check_stok);
-        $id_barang = $barang['id_barang'];
-        $stok_sekarang = $barang['stok_barang'];
-        
-        // Kurangi stok sebanyak 1
-        $update_stok = mysqli_query($con, "
-            UPDATE tb_barang 
-            SET stok_barang = stok_barang - 1 
-            WHERE id_barang = '$id_barang' 
-            AND stok_barang > 0
-        ");
-        
-        return $update_stok;
+    $stmt->bind_param('s', $nama_sparepart);
+    $stmt->execute();
+    $barang = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    if ($barang) {
+        stok_ubah($con, (int)$barang['id_barang'], (int)$barang['id_gudang'], -1, 'servis', null, "Sparepart servis: $nama_sparepart", $_SESSION['id_karyawan'] ?? null);
+        return true;
     }
     
     return true; // Jika tidak ada stok, lanjutkan proses (mungkin sparepart dari luar)
@@ -148,17 +140,13 @@ if (isset($_POST['ubah'])) {
         
         // Jika status berubah dari 'selesai' ke 'belum' dan ada sparepart, kembalikan stok
         if ($status_lama == 'selesai' && $status_perbaikan == 'belum' && $sparepart_lama) {
-            // Kembalikan stok sparepart
-            $return_stok = mysqli_query($con, "
-                UPDATE tb_barang 
-                SET stok_barang = stok_barang + 1 
-                WHERE nama_barang = '" . mysqli_real_escape_string($con, $sparepart_lama) . "' 
-                AND id_jenis = 1
-                LIMIT 1
-            ");
-            
-            if (!$return_stok) {
-                throw new Exception('Gagal mengembalikan stok sparepart');
+            $stmtRet = $con->prepare("SELECT id_barang FROM tb_barang WHERE nama_barang = ? AND id_jenis = 1 LIMIT 1");
+            $stmtRet->bind_param('s', $sparepart_lama);
+            $stmtRet->execute();
+            $brgRet = $stmtRet->get_result()->fetch_assoc();
+            $stmtRet->close();
+            if ($brgRet) {
+                stok_ubah($con, (int)$brgRet['id_barang'], 1, 1, 'servis', (int)$id, "Batal selesai servis: $sparepart_lama", $_SESSION['id_karyawan'] ?? null);
             }
         }
 

@@ -30,6 +30,25 @@
         <!-- Nav Item - Pages Collapse Menu -->
 
         <?php if ($_SESSION['role'] == 'admin'): ?>
+            <li class="nav-item <?= isset($keuangan) ? 'active' : ''; ?>">
+                <a class="nav-link collapsed" href="#" data-toggle="collapse" data-target="#keuangan" aria-expanded="true"
+                    aria-controls="keuangan">
+                    <i class="fas fa-fw fa-book"></i>
+                    <span>Keuangan</span>
+                </a>
+                <div id="keuangan" class="collapse <?= isset($keuangan) ? 'show' : ''; ?>" aria-labelledby="headingTwo"
+                    data-parent="#accordionSidebar">
+                    <div class="bg-white py-2 collapse-inner rounded">
+                        <a class="collapse-item <?= isset($jurnal_umum) ? 'active' : ''; ?>" href="?jurnal_umum">Jurnal Umum</a>
+                        <a class="collapse-item <?= isset($kas_arus_kas) ? 'active' : ''; ?>" href="?kas_arus_kas">Kas &amp; Arus Kas</a>
+                        <a class="collapse-item <?= isset($lap_keuntungan) ? 'active' : ''; ?>" href="?lap_keuntungan">Laba Rugi</a>
+                        <a class="collapse-item <?= isset($pengaturan_keuangan) ? 'active' : ''; ?>" href="?pengaturan_keuangan">Pengaturan Keuangan</a>
+                    </div>
+                </div>
+            </li>
+        <?php endif; ?>
+
+        <?php if ($_SESSION['role'] == 'admin'): ?>
             <li class="nav-item <?= isset($master) ? 'active' : ''; ?>">
                 <a class="nav-link collapsed" href="#" data-toggle="collapse" data-target="#master" aria-expanded="true"
                     aria-controls="master">
@@ -44,6 +63,7 @@
                         <a class="collapse-item <?= isset($pelanggan) ? 'active' : ''; ?>" href="?pelanggan">Pelanggan</a>
                         <a class="collapse-item <?= isset($jenis_barang) ? 'active' : ''; ?>" href="?jenis_barang">Jenis Barang</a>
                         <a class="collapse-item <?= isset($hadiah) ? 'active' : ''; ?>" href="?hadiah">Hadiah</a>
+                        <a class="collapse-item <?= isset($gudang) ? 'active' : ''; ?>" href="?gudang">Gudang</a>
                     </div>
                 </div>
             </li>
@@ -61,6 +81,7 @@
                     <div class="bg-white py-2 collapse-inner rounded">
                         <a class="collapse-item <?= isset($barang_masuk) ? 'active' : ''; ?>" href="?barang_masuk">Barang Masuk</a>
                          <a class="collapse-item <?= isset($stok_barang) ? 'active' : ''; ?>" href="?stok_barang">Stok Barang</a>
+                         <a class="collapse-item <?= isset($transfer_gudang) ? 'active' : ''; ?>" href="?transfer_gudang">Transfer Gudang</a>
                     </div>
                 </div>
             </li>
@@ -98,6 +119,9 @@
                         <a class="collapse-item <?= isset($perbaikan) ? 'active' : ''; ?>" href="?perbaikan">Reparasi</a>
                         <a class="collapse-item <?= isset($redeem) ? 'active' : ''; ?>" href="?redeem">Redeem Point</a>
                         <a class="collapse-item <?= isset($pengeluaran) ? 'active' : ''; ?>" href="?pengeluaran">Pengeluaran</a>
+                        <a class="collapse-item <?= isset($piutang_hutang) ? 'active' : ''; ?>" href="?piutang_hutang">Piutang &amp; Hutang</a>
+                        <a class="collapse-item <?= isset($garansi) ? 'active' : ''; ?>" href="?garansi">Cek &amp; Klaim Garansi</a>
+                        <a class="collapse-item <?= isset($retur_penjualan) ? 'active' : ''; ?>" href="?retur_penjualan">Retur Penjualan</a>
                         
                     </div>
                 </div>

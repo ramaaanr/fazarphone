@@ -12,3 +12,4 @@ if (!$con) {
     die("Koneksi database gagal. Silakan coba lagi nanti.");
 }
 mysqli_set_charset($con, "utf8mb4");
+mysqli_query($con, "SET SESSION sql_mode = TRIM(BOTH ',' FROM REPLACE(REPLACE(@@sql_mode, 'ONLY_FULL_GROUP_BY', ''), ',,', ','))");

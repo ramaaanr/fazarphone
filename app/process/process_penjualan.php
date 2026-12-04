@@ -2,6 +2,7 @@
 session_start();
 include('../config/conn.php');
 include('../config/function.php');
+include('../config/stok.php');
 
 // Function untuk generate kode transaksi otomatis berurutan
 function generateKodeTransaksi($con) {
@@ -31,19 +32,8 @@ if (isset($_POST['tambah'])) {
     $point_total  = floor($total_bayar / 100000);
 
     // Validasi stok tersedia sebelum melakukan penjualan
-    $stok_check = mysqli_query($con, "
-        SELECT 
-            tb_barang.stok_barang,
-            COALESCE(SUM(tb_penjualan.stok_dijual), 0) as stok_terjual,
-            (tb_barang.stok_barang - COALESCE(SUM(tb_penjualan.stok_dijual), 0)) as stok_tersisa
-        FROM tb_barang 
-        LEFT JOIN tb_penjualan ON tb_barang.id_barang = tb_penjualan.id_barang
-        WHERE tb_barang.id_barang = '$id_barang'
-        GROUP BY tb_barang.id_barang
-    ");
-    
-    $stok_data = mysqli_fetch_array($stok_check);
-    $stok_tersisa = $stok_data['stok_tersisa'];
+    $id_gudang = (int)($_POST['id_gudang'] ?? 1);
+    $stok_tersisa = stok_tersedia($con, (int)$id_barang, $id_gudang);
     
     if ($stok_dijual > $stok_tersisa) {
         $_SESSION['error'] = "Stok tidak mencukupi! Stok tersisa: $stok_tersisa, diminta: $stok_dijual";
@@ -55,12 +45,34 @@ if (isset($_POST['tambah'])) {
     $query_success = true;
 
     // Insert data penjualan dengan kode transaksi
-    $insert = mysqli_query($con, "INSERT INTO tb_penjualan (kode_transaksi, id_barang, id_karyawan, stok_dijual, total_bayar, tanggal, point_total, id_pelanggan) 
-                                  VALUES ('$kode_transaksi', '$id_barang', '$id_karyawan', '$stok_dijual', '$total_bayar', '$tanggal', '$point_total', '$id_pelanggan')")
-                                  or die(mysqli_error($con));
+    $insert = mysqli_query($con, "INSERT INTO tb_penjualan (kode_transaksi, id_barang, id_gudang, id_karyawan, stok_dijual, total_bayar, tanggal, point_total, id_pelanggan) 
+                                  VALUES ('$kode_transaksi', '$id_barang', '$id_gudang', '$id_karyawan', '$stok_dijual', '$total_bayar', '$tanggal', '$point_total', '$id_pelanggan')");
 
     if (!$insert) {
         $query_success = false;
+    } else {
+        $id_penjualan_baru = mysqli_insert_id($con);
+        try {
+            stok_ubah($con, (int)$id_barang, $id_gudang, -(int)$stok_dijual, 'penjualan', (int)$id_penjualan_baru, "Penjualan $kode_transaksi", (int)$id_karyawan);
+            $unit_ids = array_map('intval', $_POST['id_unit'] ?? []);
+            if (!empty($unit_ids)) {
+                if (count($unit_ids) !== (int)$stok_dijual) {
+                    throw new Exception('Jumlah unit IMEI yang dipilih harus sama dengan qty terjual.');
+                }
+                $stU = $con->prepare("UPDATE tb_unit_serial SET status = 'terjual', id_penjualan = ? WHERE id_unit = ? AND id_barang = ? AND id_gudang = ? AND status = 'tersedia'");
+                foreach ($unit_ids as $uid) {
+                    $stU->bind_param('iiii', $id_penjualan_baru, $uid, $id_barang, $id_gudang);
+                    $stU->execute();
+                    if ($stU->affected_rows !== 1) {
+                        throw new Exception("Unit IMEI #$uid tidak tersedia di gudang ini.");
+                    }
+                }
+                $stU->close();
+            }
+        } catch (Exception $e) {
+            $_SESSION['error'] = $e->getMessage();
+            $query_success = false;
+        }
     }
 
     // Tambahkan poin ke pelanggan
@@ -104,19 +116,8 @@ if (isset($_POST['ubah'])) {
     $old_pelanggan = $old_row['id_pelanggan'];
 
     // Validasi stok tersedia untuk barang baru
-    $stok_check = mysqli_query($con, "
-        SELECT 
-            tb_barang.stok_barang,
-            COALESCE(SUM(tb_penjualan.stok_dijual), 0) as stok_terjual,
-            (tb_barang.stok_barang - COALESCE(SUM(tb_penjualan.stok_dijual), 0)) as stok_tersisa
-        FROM tb_barang 
-        LEFT JOIN tb_penjualan ON tb_barang.id_barang = tb_penjualan.id_barang AND tb_penjualan.id_penjualan != '$id'
-        WHERE tb_barang.id_barang = '$id_barang'
-        GROUP BY tb_barang.id_barang
-    ");
-    
-    $stok_data = mysqli_fetch_array($stok_check);
-    $stok_tersisa = $stok_data['stok_tersisa'];
+    $id_gudang = (int)($_POST['id_gudang'] ?? 1);
+    $stok_tersisa = stok_tersedia($con, (int)$id_barang, $id_gudang);
     
     // Jika barang berubah atau jumlah dijual bertambah, cek stok
     if ($id_barang != $old_id_barang || $stok_dijual > $old_stok_dijual) {
@@ -134,13 +135,20 @@ if (isset($_POST['ubah'])) {
 
     // Update data penjualan tanpa mengubah kode_transaksi
     $update = mysqli_query($con, "UPDATE tb_penjualan 
-                                  SET id_barang='$id_barang', id_karyawan='$id_karyawan', 
+                                  SET id_barang='$id_barang', id_gudang='$id_gudang', id_karyawan='$id_karyawan', 
                                       stok_dijual='$stok_dijual', total_bayar='$total_bayar', tanggal='$tanggal', point_total='$point_total', id_pelanggan='$id_pelanggan'
-                                  WHERE id_penjualan='$id'") 
-                                  or die(mysqli_error($con));
+                                  WHERE id_penjualan='$id'");
 
     if (!$update) {
         $query_success = false;
+    } else {
+        try {
+            $old_gudang = (int)($old_row['id_gudang'] ?? 1);
+            stok_ubah($con, (int)$old_id_barang, $old_gudang, (int)$old_stok_dijual, 'penjualan', (int)$id, 'Edit Penjualan (balik stok lama)', (int)$id_karyawan);
+            stok_ubah($con, (int)$id_barang, $id_gudang, -(int)$stok_dijual, 'penjualan', (int)$id, 'Edit Penjualan (potong stok baru)', (int)$id_karyawan);
+        } catch (Exception $e) {
+            $query_success = false;
+        }
     }
 
     // Update poin pelanggan jika ada perubahan
@@ -186,12 +194,23 @@ if (decrypt($_GET['act']) == 'delete' && isset($_GET['id']) != "") {
     mysqli_autocommit($con, false);
     $query_success = true;
     
-    // Ambil data penjualan untuk mengembalikan poin
-    $data = mysqli_query($con, "SELECT point_total, id_pelanggan FROM tb_penjualan WHERE id_penjualan='$id'");
+    // Ambil data penjualan untuk mengembalikan poin & stok
+    $data = mysqli_query($con, "SELECT point_total, id_pelanggan, id_barang, id_gudang, stok_dijual, kode_transaksi FROM tb_penjualan WHERE id_penjualan='$id'");
     $row = mysqli_fetch_array($data);
+    if ($row) {
+        try {
+            stok_ubah($con, (int)$row['id_barang'], (int)($row['id_gudang'] ?? 1), (int)$row['stok_dijual'], 'penjualan', (int)$id, 'Hapus Penjualan ' . $row['kode_transaksi'], $_SESSION['id_karyawan'] ?? null);
+            $stRev = $con->prepare("UPDATE tb_unit_serial SET status = 'tersedia', id_penjualan = NULL WHERE id_penjualan = ?");
+            $stRev->bind_param('i', $id);
+            $stRev->execute();
+            $stRev->close();
+        } catch (Exception $e) {
+            $query_success = false;
+        }
+    }
     
     // Hapus data penjualan
-    $query = mysqli_query($con, "DELETE FROM tb_penjualan WHERE id_penjualan='$id'") or die(mysqli_error($con));
+    $query = $query_success ? mysqli_query($con, "DELETE FROM tb_penjualan WHERE id_penjualan='$id'") : false;
     
     if (!$query) {
         $query_success = false;

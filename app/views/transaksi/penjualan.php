@@ -168,6 +168,21 @@ hakAkses(['admin', 'kasir']);
 
         $(document).ready(function() {
             $("#id_barang").on("change", calculatePrice);
+            $("#id_barang").on("change", function() {
+                var idb = $(this).val();
+                if (!idb) { $('#wrap_unit_imei').hide(); $('#id_unit_select').empty(); return; }
+                $.getJSON('process/get_unit_serial.php', { id_barang: idb, id_gudang: 1 }, function(units) {
+                    var $sel = $('#id_unit_select').empty();
+                    if (units && units.length > 0) {
+                        units.forEach(function(u) {
+                            $sel.append('<option value="' + u.id_unit + '">' + (u.imei || u.serial_number) + '</option>');
+                        });
+                        $('#wrap_unit_imei').show();
+                    } else {
+                        $('#wrap_unit_imei').hide();
+                    }
+                });
+            });
             $('[name="stok_dijual"]').on("change keyup", calculatePrice);
             
             // Setup event handlers setelah modal dibuka
@@ -448,10 +463,10 @@ hakAkses(['admin', 'kasir']);
                                             tb_barang.id_barang, 
                                             tb_barang.nama_barang, 
                                             tb_barang.harga_jual, 
-                                            tb_barang.stok_barang AS stok_awal,
+                                            COALESCE((SELECT SUM(sg.stok) FROM tb_stok_gudang sg WHERE sg.id_barang = tb_barang.id_barang), 0) AS stok_awal,
                                             tb_barang.point_barang,
                                             COALESCE(stok_keluar, 0) AS stok_keluar,
-                                            (tb_barang.stok_barang - COALESCE(stok_keluar, 0)) AS stok_tersisa
+                                            COALESCE((SELECT SUM(sg.stok) FROM tb_stok_gudang sg WHERE sg.id_barang = tb_barang.id_barang), 0) AS stok_tersisa
                                         FROM tb_barang
                                         LEFT JOIN (
                                             SELECT id_barang, SUM(stok_dijual) AS stok_keluar 
@@ -526,6 +541,12 @@ hakAkses(['admin', 'kasir']);
                                 <input type="text" class="form-control" id="point_total" name="point_total" readonly>
                             </div>
                         </div>
+                        <div class="col-md-12" id="wrap_unit_imei" style="display:none;">
+                            <div class="form-group">
+                                <label for="id_unit_select">Pilih Unit IMEI (jumlah harus sama dengan Qty)</label>
+                                <select name="id_unit[]" id="id_unit_select" class="form-control" multiple size="4"></select>
+                            </div>
+                        </div>
                     </div>
                     <hr class="sidebar-divider">
                     <button class="btn btn-secondary" type="button" data-dismiss="modal"><i class="fas fa-times"></i>
@@ -574,10 +595,10 @@ hakAkses(['admin', 'kasir']);
                 tb_barang.id_barang, 
                 tb_barang.nama_barang, 
                 tb_barang.harga_jual, 
-                tb_barang.stok_barang AS stok_awal,
+                COALESCE((SELECT SUM(sg.stok) FROM tb_stok_gudang sg WHERE sg.id_barang = tb_barang.id_barang), 0) AS stok_awal,
                 tb_barang.point_barang,
                 COALESCE(stok_keluar, 0) AS stok_keluar,
-                (tb_barang.stok_barang - COALESCE(stok_keluar, 0)) AS stok_tersisa
+                COALESCE((SELECT SUM(sg.stok) FROM tb_stok_gudang sg WHERE sg.id_barang = tb_barang.id_barang), 0) AS stok_tersisa
             FROM tb_barang
             LEFT JOIN (
                 SELECT id_barang, SUM(stok_dijual) AS stok_keluar 

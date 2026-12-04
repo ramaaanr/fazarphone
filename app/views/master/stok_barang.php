@@ -22,49 +22,24 @@ $is_kasir = ($_SESSION['role'] === 'kasir');
         <?php
         $stats_query = mysqli_query($con, "
             SELECT 
-                COUNT(*) as total_jenis_barang,
-                SUM(b.stok_barang) as total_stok_awal,
-                SUM(COALESCE(p.stok_terjual, 0)) as total_stok_terjual,
-                SUM(COALESCE(perbaikan.stok_digunakan, 0)) as total_stok_perbaikan,
-                SUM(b.stok_barang - COALESCE(p.stok_terjual, 0) - COALESCE(perbaikan.stok_digunakan, 0)) as total_stok_tersisa
+                COUNT(DISTINCT b.id_barang) as total_jenis_barang,
+                COALESCE(SUM(sg.stok), 0) + COALESCE(SUM(p.stok_terjual), 0) as total_stok_awal,
+                COALESCE(SUM(p.stok_terjual), 0) as total_stok_terjual,
+                0 as total_stok_perbaikan,
+                COALESCE(SUM(sg.stok), 0) as total_stok_tersisa
             FROM tb_barang b
-            LEFT JOIN (
-                SELECT id_barang, SUM(stok_dijual) as stok_terjual 
-                FROM tb_penjualan 
-                GROUP BY id_barang
-            ) p ON b.id_barang = p.id_barang
-            LEFT JOIN (
-                SELECT 
-                    b2.id_barang,
-                    COUNT(*) as stok_digunakan
-                FROM tb_perbaikan pr
-                LEFT JOIN tb_barang b2 ON pr.nama_sparepart = b2.nama_barang AND b2.id_jenis = 1
-                WHERE pr.status_perbaikan = 'selesai' AND pr.nama_sparepart IS NOT NULL
-                GROUP BY b2.id_barang
-            ) perbaikan ON b.id_barang = perbaikan.id_barang
+            LEFT JOIN (SELECT id_barang, SUM(stok) as stok FROM tb_stok_gudang GROUP BY id_barang) sg ON b.id_barang = sg.id_barang
+            LEFT JOIN (SELECT id_barang, SUM(stok_dijual) as stok_terjual FROM tb_penjualan GROUP BY id_barang) p ON b.id_barang = p.id_barang
         ");
         $stats = mysqli_fetch_array($stats_query);
         
         $stok_status_query = mysqli_query($con, "
             SELECT 
-                SUM(CASE WHEN (b.stok_barang - COALESCE(p.stok_terjual, 0) - COALESCE(perbaikan.stok_digunakan, 0)) <= 0 THEN 1 ELSE 0 END) as stok_habis,
-                SUM(CASE WHEN (b.stok_barang - COALESCE(p.stok_terjual, 0) - COALESCE(perbaikan.stok_digunakan, 0)) BETWEEN 1 AND 5 THEN 1 ELSE 0 END) as stok_menipis,
-                SUM(CASE WHEN (b.stok_barang - COALESCE(p.stok_terjual, 0) - COALESCE(perbaikan.stok_digunakan, 0)) > 5 THEN 1 ELSE 0 END) as stok_aman
+                SUM(CASE WHEN COALESCE(sg.stok, 0) <= 0 THEN 1 ELSE 0 END) as stok_habis,
+                SUM(CASE WHEN COALESCE(sg.stok, 0) BETWEEN 1 AND 5 THEN 1 ELSE 0 END) as stok_menipis,
+                SUM(CASE WHEN COALESCE(sg.stok, 0) > 5 THEN 1 ELSE 0 END) as stok_aman
             FROM tb_barang b
-            LEFT JOIN (
-                SELECT id_barang, SUM(stok_dijual) as stok_terjual 
-                FROM tb_penjualan 
-                GROUP BY id_barang
-            ) p ON b.id_barang = p.id_barang
-            LEFT JOIN (
-                SELECT 
-                    b2.id_barang,
-                    COUNT(*) as stok_digunakan
-                FROM tb_perbaikan pr
-                LEFT JOIN tb_barang b2 ON pr.nama_sparepart = b2.nama_barang AND b2.id_jenis = 1
-                WHERE pr.status_perbaikan = 'selesai' AND pr.nama_sparepart IS NOT NULL
-                GROUP BY b2.id_barang
-            ) perbaikan ON b.id_barang = perbaikan.id_barang
+            LEFT JOIN (SELECT id_barang, SUM(stok) as stok FROM tb_stok_gudang GROUP BY id_barang) sg ON b.id_barang = sg.id_barang
         ");
         $stok_status = mysqli_fetch_array($stok_status_query);
         ?>
@@ -337,26 +312,18 @@ $is_kasir = ($_SESSION['role'] === 'kasir');
                                 SELECT 
                                     b.*, 
                                     j.nama_jenis,
-                                    COALESCE(penjualan_sum.total_terjual, 0) as total_terjual,
-                                    COALESCE(perbaikan_sum.total_digunakan, 0) as total_digunakan_perbaikan,
-                                    (b.stok_barang - COALESCE(penjualan_sum.total_terjual, 0) - COALESCE(perbaikan_sum.total_digunakan, 0)) as stok_tersisa,
+                                    COALESCE(MAX(penjualan_sum.total_terjual), 0) as total_terjual,
+                                    0 as total_digunakan_perbaikan,
+                                    COALESCE(MAX(sg.stok), 0) as stok_tersisa,
                                     GROUP_CONCAT(DISTINCT v.nama_vendor ORDER BY v.nama_vendor SEPARATOR ', ') as vendors
                                 FROM tb_barang b
                                 LEFT JOIN tb_jenis_barang j ON b.id_jenis = j.id
+                                LEFT JOIN (SELECT id_barang, SUM(stok) as stok FROM tb_stok_gudang GROUP BY id_barang) sg ON b.id_barang = sg.id_barang
                                 LEFT JOIN (
                                     SELECT id_barang, SUM(stok_dijual) as total_terjual
                                     FROM tb_penjualan 
                                     GROUP BY id_barang
                                 ) penjualan_sum ON b.id_barang = penjualan_sum.id_barang
-                                LEFT JOIN (
-                                    SELECT 
-                                        b2.id_barang,
-                                        COUNT(*) as total_digunakan
-                                    FROM tb_perbaikan p
-                                    LEFT JOIN tb_barang b2 ON p.nama_sparepart = b2.nama_barang AND b2.id_jenis = 1
-                                    WHERE p.status_perbaikan = 'selesai' AND p.nama_sparepart IS NOT NULL
-                                    GROUP BY b2.id_barang
-                                ) perbaikan_sum ON b.id_barang = perbaikan_sum.id_barang
                                 LEFT JOIN tb_vendor_barang vb ON b.id_barang = vb.id_barang
                                 LEFT JOIN tb_vendor v ON vb.id_vendor = v.id_vendor
                                 GROUP BY b.id_barang
@@ -368,21 +335,13 @@ $is_kasir = ($_SESSION['role'] === 'kasir');
                                     b.*, 
                                     j.nama_jenis,
                                     COALESCE(SUM(p.stok_dijual), 0) as total_terjual,
-                                    COALESCE(perbaikan_sum.total_digunakan, 0) as total_digunakan_perbaikan,
-                                    (b.stok_barang - COALESCE(SUM(p.stok_dijual), 0) - COALESCE(perbaikan_sum.total_digunakan, 0)) as stok_tersisa,
+                                    0 as total_digunakan_perbaikan,
+                                    COALESCE(MAX(sg.stok), 0) as stok_tersisa,
                                     '' as vendors
                                 FROM tb_barang b
                                 LEFT JOIN tb_jenis_barang j ON b.id_jenis = j.id
+                                LEFT JOIN (SELECT id_barang, SUM(stok) as stok FROM tb_stok_gudang GROUP BY id_barang) sg ON b.id_barang = sg.id_barang
                                 LEFT JOIN tb_penjualan p ON b.id_barang = p.id_barang
-                                LEFT JOIN (
-                                    SELECT 
-                                        b2.id_barang,
-                                        COUNT(*) as total_digunakan
-                                    FROM tb_perbaikan pr
-                                    LEFT JOIN tb_barang b2 ON pr.nama_sparepart = b2.nama_barang AND b2.id_jenis = 1
-                                    WHERE pr.status_perbaikan = 'selesai' AND pr.nama_sparepart IS NOT NULL
-                                    GROUP BY b2.id_barang
-                                ) perbaikan_sum ON b.id_barang = perbaikan_sum.id_barang
                                 GROUP BY b.id_barang
                                 ORDER BY b.id_barang DESC
                             ");

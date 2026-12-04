@@ -7,7 +7,8 @@ if(isset($_POST['id'])){
     
     // Ambil data barang dengan jenis
     $query = mysqli_query($con, "
-        SELECT b.*, j.nama_jenis 
+        SELECT b.*, j.nama_jenis,
+               COALESCE((SELECT SUM(sg.stok) FROM tb_stok_gudang sg WHERE sg.id_barang = b.id_barang), 0) AS stok_barang
         FROM tb_barang b
         LEFT JOIN tb_jenis_barang j ON b.id_jenis = j.id
         WHERE b.id_barang='$id'

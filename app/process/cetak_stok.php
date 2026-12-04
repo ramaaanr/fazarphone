@@ -52,12 +52,13 @@ include('../config/function.php');
                 tb_barang.kode_barang, 
                 tb_barang.nama_barang, 
                 tb_jenis_barang.nama_jenis, 
-                tb_barang.stok_barang AS stok_awal, 
-                tb_barang.stok_barang, 
+                COALESCE(SUM(sg.stok), 0) + COALESCE(stok_keluar, 0) AS stok_awal, 
+                COALESCE(SUM(sg.stok), 0) AS stok_tersisa, 
                 COALESCE(stok_keluar, 0) AS stok_keluar,
-                (tb_barang.stok_barang - COALESCE(stok_keluar, 0)) AS total_stok
+                COALESCE(SUM(sg.stok), 0) AS total_stok
             FROM tb_barang
             LEFT JOIN tb_jenis_barang ON tb_barang.id_jenis = tb_jenis_barang.id
+            LEFT JOIN tb_stok_gudang sg ON tb_barang.id_barang = sg.id_barang
             LEFT JOIN (
                 -- Stok keluar hanya dari penjualan
                 SELECT id_barang, SUM(stok_dijual) AS stok_keluar 
