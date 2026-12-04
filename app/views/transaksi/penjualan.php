@@ -24,13 +24,13 @@ hakAkses(['admin', 'kasir']);
 
             // Set tanggal default ke hari ini
             $('[name="tanggal"]').val('<?= date('Y-m-d'); ?>');
-            
+
             // Show/hide button yang tepat
             $('[name="ubah"]').hide();
             $('[name="tambah"]').show();
         } else {
             $('#penjualanModal .modal-title').html('Edit Penjualan');
-            
+
             // Show/hide button yang tepat
             $('[name="tambah"]').hide();
             $('[name="ubah"]').show();
@@ -47,7 +47,7 @@ hakAkses(['admin', 'kasir']);
                     $('[name="kode_transaksi"]').val(data.kode_transaksi);
                     $('[name="tanggal"]').val(data.tanggal);
                     $('[name="nama_barang"]').val(data.nama_barang);
-                    
+
                     // Set nilai untuk dropdown barang
                     $('[name="id_barang"]').val(data.id_barang);
                     // Cari display text dari datalist berdasarkan id
@@ -58,16 +58,16 @@ hakAkses(['admin', 'kasir']);
                         $('#search_barang').data('stok', barangOption.attr('data-stok'));
                         $('#sisa_stok').text('Sisa Stok: ' + barangOption.attr('data-stok'));
                     }
-                    
+
                     // Set nilai untuk dropdown pelanggan
                     $('[name="id_pelanggan"]').val(data.id_pelanggan);
                     var pelangganOption = $('#pelanggan_list option[data-id="' + data.id_pelanggan + '"]');
                     if (pelangganOption.length > 0) {
                         $('#search_pelanggan').val(pelangganOption.val());
                     }
-                    
+
                     $('[name="stok_dijual"]').val(data.stok_dijual);
-                    
+
                     // Hitung total bayar dan total point berdasarkan sistem baru
                     var totalHarga = parseInt(data.harga_jual) * parseInt(data.stok_dijual);
                     var totalPoint = Math.floor(totalHarga / 100000);
@@ -137,7 +137,7 @@ hakAkses(['admin', 'kasir']);
                     $('[name="kode_transaksi"]').val(data.kode_transaksi);
                     $('[name="tanggal"]').val(data.tanggal);
                     $('[name="nama_barang"]').val(data.nama_barang);
-                    
+
                     // Set nilai untuk dropdown barang
                     $('[name="id_barang"]').val(data.id_barang);
                     // Cari display text dari datalist berdasarkan id
@@ -148,7 +148,7 @@ hakAkses(['admin', 'kasir']);
                         $('#search_barang').data('stok', barangOption.attr('data-stok'));
                         $('#sisa_stok').text('Sisa Stok: ' + barangOption.attr('data-stok'));
                     }
-                    
+
                     // Set nilai untuk dropdown pelanggan
                     $('[name="id_pelanggan"]').val(data.id_pelanggan);
                     var pelangganOption = $('#pelanggan_list option[data-id="' + data.id_pelanggan + '"]');
@@ -156,7 +156,7 @@ hakAkses(['admin', 'kasir']);
                         $('#search_pelanggan').val(pelangganOption.val());
                     }
                     $('[name="stok_dijual"]').val(data.stok_dijual);
-                    
+
                     $('[name="total_bayar"]').val(`Rp. ${new Intl.NumberFormat('id-ID').format(parseInt(data.harga_jual) * parseInt(data.stok_dijual))}`);
                     // Hitung poin berdasarkan kelipatan 100 ribu dari total harga
                     var totalHarga = parseInt(data.harga_jual) * parseInt(data.stok_dijual);
@@ -170,8 +170,15 @@ hakAkses(['admin', 'kasir']);
             $("#id_barang").on("change", calculatePrice);
             $("#id_barang").on("change", function() {
                 var idb = $(this).val();
-                if (!idb) { $('#wrap_unit_imei').hide(); $('#id_unit_select').empty(); return; }
-                $.getJSON('process/get_unit_serial.php', { id_barang: idb, id_gudang: 1 }, function(units) {
+                if (!idb) {
+                    $('#wrap_unit_imei').hide();
+                    $('#id_unit_select').empty();
+                    return;
+                }
+                $.getJSON('process/get_unit_serial.php', {
+                    id_barang: idb,
+                    id_gudang: 1
+                }, function(units) {
                     var $sel = $('#id_unit_select').empty();
                     if (units && units.length > 0) {
                         units.forEach(function(u) {
@@ -184,7 +191,7 @@ hakAkses(['admin', 'kasir']);
                 });
             });
             $('[name="stok_dijual"]').on("change keyup", calculatePrice);
-            
+
             // Setup event handlers setelah modal dibuka
             setTimeout(function() {
                 setupEventHandlers();
@@ -215,7 +222,7 @@ hakAkses(['admin', 'kasir']);
             JOIN tb_barang b ON p.id_barang = b.id_barang
         ");
         $stats = mysqli_fetch_array($stats_query);
-        
+
         $today_stats_query = mysqli_query($con, "
             SELECT 
                 COUNT(*) as transaksi_hari_ini,
@@ -226,7 +233,7 @@ hakAkses(['admin', 'kasir']);
         ");
         $today_stats = mysqli_fetch_array($today_stats_query);
         ?>
-        
+
         <div class="col-lg-3">
             <div class="card border-left-primary shadow">
                 <div class="card-body">
@@ -245,7 +252,7 @@ hakAkses(['admin', 'kasir']);
                 </div>
             </div>
         </div>
-        
+
         <div class="col-lg-3">
             <div class="card border-left-success shadow">
                 <div class="card-body">
@@ -264,7 +271,7 @@ hakAkses(['admin', 'kasir']);
                 </div>
             </div>
         </div>
-        
+
         <div class="col-lg-3">
             <div class="card border-left-info shadow">
                 <div class="card-body">
@@ -286,7 +293,7 @@ hakAkses(['admin', 'kasir']);
                 </div>
             </div>
         </div>
-        
+
         <div class="col-lg-3">
             <div class="card border-left-warning shadow">
                 <div class="card-body">
@@ -444,16 +451,16 @@ hakAkses(['admin', 'kasir']);
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label for="id_barang">Nama Barang <span class="text-danger">*</span></label>
-                                
+
                                 <!-- Search input dengan datalist -->
-                                <input type="text" 
-                                       class="form-control" 
-                                       id="search_barang" 
-                                       name="search_barang"
-                                       placeholder="Ketik untuk mencari barang..."
-                                       list="barang_list"
-                                       autocomplete="off">
-                                
+                                <input type="text"
+                                    class="form-control"
+                                    id="search_barang"
+                                    name="search_barang"
+                                    placeholder="Ketik untuk mencari barang..."
+                                    list="barang_list"
+                                    autocomplete="off">
+
                                 <!-- Datalist untuk options -->
                                 <datalist id="barang_list">
                                     <?php
@@ -480,35 +487,35 @@ hakAkses(['admin', 'kasir']);
                                         $stok_tersisa = max(0, $b['stok_tersisa']);
                                         $display_text = $b['nama_barang'] . ' (Rp. ' . number_format($b['harga_jual'], 0, ',', '.') . ') | Sisa: ' . $stok_tersisa;
                                     ?>
-                                        <option value="<?= $display_text; ?>" 
-                                                data-id="<?= $b['id_barang']; ?>"
-                                                data-harga="<?= $b['harga_jual']; ?>"
-                                                data-point="<?= $b['point_barang']; ?>"
-                                                data-stok="<?= $stok_tersisa; ?>"
-                                                data-nama="<?= $b['nama_barang']; ?>">
+                                        <option value="<?= $display_text; ?>"
+                                            data-id="<?= $b['id_barang']; ?>"
+                                            data-harga="<?= $b['harga_jual']; ?>"
+                                            data-point="<?= $b['point_barang']; ?>"
+                                            data-stok="<?= $stok_tersisa; ?>"
+                                            data-nama="<?= $b['nama_barang']; ?>">
                                         </option>
                                     <?php endwhile; ?>
                                 </datalist>
-                                
+
                                 <!-- Hidden input untuk menyimpan id yang dipilih -->
                                 <input type="hidden" name="id_barang" id="id_barang" required>
-                                
+
                                 <small id="sisa_stok" class="form-text text-muted"></small>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label for="id_pelanggan">Nama Pelanggan <span class="text-danger">*</span></label>
-                                
+
                                 <!-- Search input dengan datalist -->
-                                <input type="text" 
-                                       class="form-control" 
-                                       id="search_pelanggan" 
-                                       name="search_pelanggan"
-                                       placeholder="Ketik untuk mencari pelanggan..."
-                                       list="pelanggan_list"
-                                       autocomplete="off">
-                                
+                                <input type="text"
+                                    class="form-control"
+                                    id="search_pelanggan"
+                                    name="search_pelanggan"
+                                    placeholder="Ketik untuk mencari pelanggan..."
+                                    list="pelanggan_list"
+                                    autocomplete="off">
+
                                 <!-- Datalist untuk options -->
                                 <datalist id="pelanggan_list">
                                     <?php
@@ -516,9 +523,9 @@ hakAkses(['admin', 'kasir']);
                                     while ($p = mysqli_fetch_array($pelanggan)):
                                     ?>
                                         <option value="<?= $p['nama']; ?>" data-id="<?= $p['id_pelanggan']; ?>">
-                                    <?php endwhile; ?>
+                                        <?php endwhile; ?>
                                 </datalist>
-                                
+
                                 <!-- Hidden input untuk menyimpan id yang dipilih -->
                                 <input type="hidden" name="id_pelanggan" id="id_pelanggan" required>
                             </div>
@@ -564,19 +571,21 @@ hakAkses(['admin', 'kasir']);
 <!-- Custom CSS untuk Search Input -->
 <style>
     /* Style untuk search input */
-    #search_barang, #search_pelanggan {
+    #search_barang,
+    #search_pelanggan {
         border: 1px solid #d1d3e2;
         border-radius: 0.35rem;
         font-size: 14px;
         color: #6e707e;
     }
-    
-    #search_barang:focus, #search_pelanggan:focus {
+
+    #search_barang:focus,
+    #search_pelanggan:focus {
         border-color: #4e73df;
         outline: none;
         box-shadow: 0 0 0 0.2rem rgba(78, 115, 223, 0.25);
     }
-    
+
     /* Style untuk sisa stok */
     #sisa_stok {
         font-weight: bold;
@@ -649,18 +658,18 @@ hakAkses(['admin', 'kasir']);
     function calculatePrice() {
         var harga = parseInt($('#search_barang').data('harga')) || 0;
         var jumlah = parseInt($('[name="stok_dijual"]').val()) || 0;
-        
+
         console.log('calculatePrice called - harga:', harga, 'jumlah:', jumlah);
-        
+
         if (harga > 0) {
             var total = 0;
             var totalPoint = 0;
-            
+
             if (jumlah > 0) {
                 // Jika ada jumlah, hitung total
                 total = harga * jumlah;
                 totalPoint = Math.floor(total / 100000);
-                
+
                 $('[name="total_bayar"]').val('Rp. ' + new Intl.NumberFormat('id-ID').format(total));
                 $('[name="point_total"]').val(new Intl.NumberFormat('id-ID').format(totalPoint));
             } else {
@@ -668,7 +677,7 @@ hakAkses(['admin', 'kasir']);
                 $('[name="total_bayar"]').val('Rp. ' + new Intl.NumberFormat('id-ID').format(harga) + ' /unit');
                 $('[name="point_total"]').val('0');
             }
-            
+
             console.log('Calculation result - total:', total, 'totalPoint:', totalPoint);
         } else {
             $('[name="total_bayar"]').val('');
@@ -680,37 +689,37 @@ hakAkses(['admin', 'kasir']);
 <script>
     $(document).ready(function() {
         console.log('Simple datalist implementation loaded');
-        
+
         // Setup event handlers
         setupEventHandlers();
-        
+
         // Event handler global untuk perubahan pada search barang
         $(document).on('input change keyup', '#search_barang', function() {
             var selectedText = $(this).val();
             var selectedOption = $('#barang_list option').filter(function() {
                 return $(this).val() === selectedText;
             });
-            
+
             if (selectedOption.length > 0) {
                 var harga = selectedOption.attr('data-harga');
                 var stok = selectedOption.attr('data-stok');
-                
+
                 $(this).data('harga', harga);
                 $(this).data('stok', stok);
-                
+
                 $('#id_barang').val(selectedOption.attr('data-id'));
                 $('#sisa_stok').text('Sisa Stok: ' + stok);
-                
+
                 // Trigger calculatePrice segera
                 calculatePrice();
             }
         });
-        
+
         // Event handler global untuk perubahan jumlah beli
         $(document).on('input change keyup', '[name="stok_dijual"]', function() {
             calculatePrice();
         });
-        
+
         // Event handler untuk modal dibuka - hanya untuk focus
         $('#penjualanModal').on('shown.bs.modal', function() {
             // Focus pada search barang setelah modal terbuka
@@ -718,11 +727,11 @@ hakAkses(['admin', 'kasir']);
                 $('#search_barang').focus();
             }, 100);
         });
-        
+
         // Reset form ketika modal ditutup
         $('#penjualanModal').on('hidden.bs.modal', function() {
             console.log('Modal ditutup, mereset form...');
-            
+
             // Reset semua field
             $('#search_barang').val('');
             $('#search_pelanggan').val('');
@@ -735,49 +744,54 @@ hakAkses(['admin', 'kasir']);
             $('[name="total_bayar"]').val('');
             $('[name="point_total"]').val('');
             $('#sisa_stok').text('');
-            
+
             // Reset data yang tersimpan di element
             $('#search_barang').removeData();
             $('#search_pelanggan').removeData();
-            
+
             // Reset visibility button
             $('[name="tambah"]').show();
             $('[name="ubah"]').hide();
-            
+
             // Reset form validation state jika ada
             $('.form-control').removeClass('is-invalid is-valid');
             $('.invalid-feedback').remove();
         });
     });
-    
+
     // Function untuk setup event handlers
     function setupEventHandlers() {
         console.log('Setting up event handlers...');
-        
+
         // Event handler untuk input barang - optimized untuk real-time update
         $('#search_barang').off('input change keyup').on('input change keyup', function() {
             var selectedText = $(this).val();
-            
+
             // Cari option yang sesuai di datalist
             var selectedOption = $('#barang_list option').filter(function() {
                 return $(this).val() === selectedText;
             });
-            
+
             if (selectedOption.length > 0) {
                 var barangId = selectedOption.attr('data-id');
                 var harga = parseInt(selectedOption.attr('data-harga'));
                 var stok = parseInt(selectedOption.attr('data-stok'));
                 var nama = selectedOption.attr('data-nama');
-                
-                console.log('Barang selected:', {id: barangId, nama: nama, harga: harga, stok: stok});
-                
+
+                console.log('Barang selected:', {
+                    id: barangId,
+                    nama: nama,
+                    harga: harga,
+                    stok: stok
+                });
+
                 // Set hidden input dan data
                 $('#id_barang').val(barangId);
                 muatUnitImei(barangId);
                 $('#sisa_stok').text('Sisa Stok: ' + stok);
                 $('#search_barang').data('harga', harga);
                 $('#search_barang').data('stok', stok);
-                
+
                 // Trigger calculatePrice untuk update real-time
                 calculatePrice();
             } else {
@@ -790,21 +804,24 @@ hakAkses(['admin', 'kasir']);
                 $('[name="point_total"]').val('');
             }
         });
-        
+
         // Event handler untuk input pelanggan
         $('#search_pelanggan').off('input change').on('input change', function() {
             var selectedText = $(this).val();
             console.log('Pelanggan input changed:', selectedText);
-            
+
             // Cari option yang sesuai di datalist
             var selectedOption = $('#pelanggan_list option').filter(function() {
                 return $(this).val() === selectedText;
             });
-            
+
             if (selectedOption.length > 0) {
                 var pelangganId = selectedOption.attr('data-id');
-                console.log('Pelanggan selected:', {id: pelangganId, nama: selectedText});
-                
+                console.log('Pelanggan selected:', {
+                    id: pelangganId,
+                    nama: selectedText
+                });
+
                 // Set hidden input
                 $('#id_pelanggan').val(pelangganId);
             } else {
@@ -812,36 +829,44 @@ hakAkses(['admin', 'kasir']);
                 $('#id_pelanggan').val('');
             }
         });
-        
+
         // Event handler untuk perubahan jumlah beli - optimized
         $('[name="stok_dijual"]').off('input change keyup').on('input change keyup', function() {
             var jumlah = parseInt($(this).val()) || 0;
             var maxStok = parseInt($('#search_barang').data('stok')) || 0;
-            
+
             console.log('Stok dijual changed:', jumlah, 'maxStok:', maxStok);
-            
+
             // Validasi stok
             if (maxStok > 0 && jumlah > maxStok) {
                 alert('Stok tidak cukup! Sisa stok hanya ' + maxStok);
                 $(this).val(maxStok);
             }
-            
+
             // Selalu update total bayar dan poin real-time
             calculatePrice();
         });
     }
 
+    var unitReq = 0;
+
     function muatUnitImei(idb) {
-        var $sel = $('#id_unit_select').empty();
+        var req = ++unitReq;
+        $('#id_unit_select').empty();
         $('#wrap_unit_imei').hide();
         if (!idb) return;
-        $.getJSON('process/get_unit_serial.php', { id_barang: idb, id_gudang: 1 }, function (units) {
+        $.getJSON('process/get_unit_serial.php', {
+            id_barang: idb,
+            id_gudang: 1
+        }, function(units) {
+            if (req !== unitReq) return; // abaikan respons lama
+            var $sel = $('#id_unit_select').empty();
             if (!units || !units.length) return;
-            units.forEach(function (u) {
+            units.forEach(function(u) {
                 var label = u.imei + (u.imei2 ? ' / ' + u.imei2 : '') + (u.serial_number ? ' (SN ' + u.serial_number + ')' : '');
-            $sel.append($('<option>').val(u.id_unit).text(label));
+                $sel.append($('<option>').val(u.id_unit).text(label));
+            });
+            $('#wrap_unit_imei').show();
         });
-        $('#wrap_unit_imei').show();
-    });
-}
+    }
 </script>
