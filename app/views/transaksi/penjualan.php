@@ -773,6 +773,7 @@ hakAkses(['admin', 'kasir']);
                 
                 // Set hidden input dan data
                 $('#id_barang').val(barangId);
+                muatUnitImei(barangId);
                 $('#sisa_stok').text('Sisa Stok: ' + stok);
                 $('#search_barang').data('harga', harga);
                 $('#search_barang').data('stok', stok);
@@ -782,6 +783,7 @@ hakAkses(['admin', 'kasir']);
             } else {
                 // Reset semua jika tidak ada yang cocok
                 $('#id_barang').val('');
+                muatUnitImei('');
                 $('#sisa_stok').text('');
                 $('#search_barang').removeData('harga stok');
                 $('[name="total_bayar"]').val('');
@@ -828,4 +830,18 @@ hakAkses(['admin', 'kasir']);
             calculatePrice();
         });
     }
+
+    function muatUnitImei(idb) {
+        var $sel = $('#id_unit_select').empty();
+        $('#wrap_unit_imei').hide();
+        if (!idb) return;
+        $.getJSON('process/get_unit_serial.php', { id_barang: idb, id_gudang: 1 }, function (units) {
+            if (!units || !units.length) return;
+            units.forEach(function (u) {
+                var label = u.imei + (u.imei2 ? ' / ' + u.imei2 : '') + (u.serial_number ? ' (SN ' + u.serial_number + ')' : '');
+            $sel.append($('<option>').val(u.id_unit).text(label));
+        });
+        $('#wrap_unit_imei').show();
+    });
+}
 </script>
