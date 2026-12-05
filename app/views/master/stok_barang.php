@@ -315,10 +315,17 @@ $is_kasir = ($_SESSION['role'] === 'kasir');
                                     COALESCE(MAX(penjualan_sum.total_terjual), 0) as total_terjual,
                                     0 as total_digunakan_perbaikan,
                                     COALESCE(MAX(sg.stok), 0) as stok_tersisa,
+                                    MAX(sg.stok_per_gudang) as stok_per_gudang,
                                     GROUP_CONCAT(DISTINCT v.nama_vendor ORDER BY v.nama_vendor SEPARATOR ', ') as vendors
                                 FROM tb_barang b
                                 LEFT JOIN tb_jenis_barang j ON b.id_jenis = j.id
-                                LEFT JOIN (SELECT id_barang, SUM(stok) as stok FROM tb_stok_gudang GROUP BY id_barang) sg ON b.id_barang = sg.id_barang
+                                LEFT JOIN (
+                                    SELECT sg.id_barang, SUM(sg.stok) AS stok,
+                                           GROUP_CONCAT(CONCAT(g.nama, ': ', sg.stok) ORDER BY g.id_gudang SEPARATOR ' | ') AS stok_per_gudang
+                                    FROM tb_stok_gudang sg
+                                    JOIN tb_gudang g ON g.id_gudang = sg.id_gudang
+                                    GROUP BY sg.id_barang
+                                ) sg ON b.id_barang = sg.id_barang
                                 LEFT JOIN (
                                     SELECT id_barang, SUM(stok_dijual) as total_terjual
                                     FROM tb_penjualan 
@@ -337,10 +344,17 @@ $is_kasir = ($_SESSION['role'] === 'kasir');
                                     COALESCE(SUM(p.stok_dijual), 0) as total_terjual,
                                     0 as total_digunakan_perbaikan,
                                     COALESCE(MAX(sg.stok), 0) as stok_tersisa,
+                                    MAX(sg.stok_per_gudang) as stok_per_gudang,
                                     '' as vendors
                                 FROM tb_barang b
                                 LEFT JOIN tb_jenis_barang j ON b.id_jenis = j.id
-                                LEFT JOIN (SELECT id_barang, SUM(stok) as stok FROM tb_stok_gudang GROUP BY id_barang) sg ON b.id_barang = sg.id_barang
+                                LEFT JOIN (
+                                    SELECT sg.id_barang, SUM(sg.stok) AS stok,
+                                           GROUP_CONCAT(CONCAT(g.nama, ': ', sg.stok) ORDER BY g.id_gudang SEPARATOR ' | ') AS stok_per_gudang
+                                    FROM tb_stok_gudang sg
+                                    JOIN tb_gudang g ON g.id_gudang = sg.id_gudang
+                                    GROUP BY sg.id_barang
+                                ) sg ON b.id_barang = sg.id_barang
                                 LEFT JOIN tb_penjualan p ON b.id_barang = p.id_barang
                                 GROUP BY b.id_barang
                                 ORDER BY b.id_barang DESC
@@ -405,6 +419,12 @@ $is_kasir = ($_SESSION['role'] === 'kasir');
                                             | Status: <?= $stok_status; ?>
                                         <?php endif; ?>
                                     </small>
+                                    <?php if (!empty($row['stok_per_gudang'])): ?>
+                                        <br>
+                                        <?php foreach (explode(' | ', $row['stok_per_gudang']) as $pg): ?>
+                                            <span class="badge badge-light border mr-1"><?= htmlspecialchars($pg); ?></span>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
                                     <?php if (!$is_kasir): ?>
                                         <br>
                                         <?php if ($dari_pengadaan): ?>
@@ -586,7 +606,15 @@ $is_kasir = ($_SESSION['role'] === 'kasir');
                 <?php endif; ?>
                 
                 $('#view_harga_jual').text('Rp. ' + new Intl.NumberFormat('id-ID').format(data.harga_jual));
-                $('#view_stok_barang').text(data.stok_barang + ' unit');
+                let gHtml = data.stok_barang + ' unit';
+                if (data.gudang_stok && data.gudang_stok.length > 0) {
+                    gHtml += '<table class="table table-sm table-bordered mt-2 mb-0"><thead><tr><th>Gudang</th><th class="text-right">Stok</th></tr></thead><tbody>';
+                    data.gudang_stok.forEach(function(g) {
+                        gHtml += `<tr><td>${g.nama_gudang}</td><td class="text-right font-weight-bold">${g.stok}</td></tr>`;
+                    });
+                    gHtml += '</tbody></table>';
+                }
+                $('#view_stok_barang').html(gHtml);
                 $('#view_deskripsi_barang').text(data.deskripsi_barang);
                 
                 <?php if (!$is_kasir): ?>

@@ -550,8 +550,8 @@ hakAkses(['admin', 'kasir']);
                         </div>
                         <div class="col-md-12" id="wrap_unit_imei" style="display:none;">
                             <div class="form-group">
-                                <label for="id_unit_select">Pilih Unit IMEI (jumlah harus sama dengan Qty)</label>
-                                <select name="id_unit[]" id="id_unit_select" class="form-control" multiple size="4"></select>
+                                <label>Pilih Unit IMEI <span class="badge badge-info" id="imei_sel_count">Dipilih: 0</span> <small class="text-muted">(jumlah harus sama dengan Qty)</small></label>
+                                <div id="id_unit_list" class="border rounded p-2" style="max-height:160px;overflow-y:auto;"></div>
                             </div>
                         </div>
                     </div>
@@ -846,27 +846,37 @@ hakAkses(['admin', 'kasir']);
             // Selalu update total bayar dan poin real-time
             calculatePrice();
         });
+
+        $(document).off('change', '.unit-imei-chk').on('change', '.unit-imei-chk', function() {
+            var n = $('.unit-imei-chk:checked').length;
+            var qty = parseInt($('[name="stok_dijual"]').val()) || 0;
+            $('#imei_sel_count').text('Dipilih: ' + n + (qty > 0 ? ' / ' + qty : ''));
+        });
     }
 
     var unitReq = 0;
 
     function muatUnitImei(idb) {
-        var req = ++unitReq;
-        $('#id_unit_select').empty();
+        console.log('[IMEI] 1. muatUnitImei called, id_barang=', idb, 'id_gudang=', $('[name="id_gudang"]').val() || 1);
+        $('#id_unit_list').empty();
+        $('#imei_sel_count').text('Dipilih: 0');
         $('#wrap_unit_imei').hide();
         if (!idb) return;
         $.getJSON('process/get_unit_serial.php', {
             id_barang: idb,
-            id_gudang: 1
+            id_gudang: $('[name="id_gudang"]').val() || 1
         }, function(units) {
-            if (req !== unitReq) return; // abaikan respons lama
-            var $sel = $('#id_unit_select').empty();
+            console.log('[IMEI] 2. get_unit_serial response:', units);
+            if (String(idb) !== String($('#id_barang').val())) return;
+            var $list = $('#id_unit_list').empty();
             if (!units || !units.length) return;
             units.forEach(function(u) {
-                var label = u.imei + (u.imei2 ? ' / ' + u.imei2 : '') + (u.serial_number ? ' (SN ' + u.serial_number + ')' : '');
-                $sel.append($('<option>').val(u.id_unit).text(label));
+                var label = (u.imei || '-') + (u.imei2 ? ' / ' + u.imei2 : '') + (u.serial_number ? ' (SN ' + u.serial_number + ')' : '');
+                var $chk = $('<div class="form-check"><input class="form-check-input unit-imei-chk" type="checkbox" name="id_unit[]" value="' + u.id_unit + '" id="u_' + u.id_unit + '"><label class="form-check-label" for="u_' + u.id_unit + '">' + label + '</label></div>');
+                $list.append($chk);
             });
             $('#wrap_unit_imei').show();
+            console.log('[IMEI] 3. rendered checkboxes:', $('.unit-imei-chk').length, 'visible:', $('#wrap_unit_imei').is(':visible'));
         });
     }
 </script>

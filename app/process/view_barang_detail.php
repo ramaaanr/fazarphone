@@ -34,6 +34,19 @@ if(isset($_POST['id'])){
     }
     
     $data['vendors'] = $vendors;
+
+    $stG = $con->prepare(
+        "SELECT g.nama AS nama_gudang, sg.stok
+         FROM tb_stok_gudang sg
+         JOIN tb_gudang g ON g.id_gudang = sg.id_gudang
+         WHERE sg.id_barang = ? AND g.aktif = 1
+         ORDER BY g.id_gudang ASC"
+    );
+    $stG->bind_param('i', $id);
+    $stG->execute();
+    $data['gudang_stok'] = $stG->get_result()->fetch_all(MYSQLI_ASSOC);
+    $stG->close();
+
     echo json_encode($data);
 }
 ?>

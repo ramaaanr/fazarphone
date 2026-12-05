@@ -8,7 +8,7 @@ $aging_p = aging($con, 'piutang', date('Y-m-d'));
 $piutangs = $con->query(
     "SELECT p.id_penjualan, p.kode_transaksi, p.tanggal, p.jatuh_tempo, CAST(p.total_bayar AS DECIMAL(15,2)) AS total,
             COALESCE((SELECT SUM(jumlah) FROM tb_pembayaran WHERE jenis='piutang' AND id_sumber=p.id_penjualan), 0) AS dibayar,
-            pl.nama_pelanggan, pl.no_telp
+            pl.nama AS nama_pelanggan, pl.no_telp
      FROM tb_penjualan p
      LEFT JOIN tb_pelanggan pl ON pl.id_pelanggan = p.id_pelanggan
      WHERE p.metode_bayar = 'tempo'

@@ -537,15 +537,18 @@ $(document).ready(function() {
                                 <td><?= $row['alamat']; ?></td>
                                 <td><?= $row['no_telp']; ?></td>
                                 <td>
-                                    <?php if ($row['status_perbaikan'] == 'belum'): ?>
-                                        <span class="badge badge-warning">Belum Selesai</span>
-                                    <?php else: ?>
-                                        <span class="badge badge-success">Selesai</span>
-                                    <?php endif; ?>
+                                    <?php
+                                    $st = $row['status_perbaikan'];
+                                    $cls = $st === 'sudah_diambil' ? 'success' : ($st === 'dibatalkan' ? 'secondary' : ($st === 'siap_diambil' ? 'info' : 'warning'));
+                                    ?>
+                                    <span class="badge badge-<?= $cls; ?>"><?= htmlspecialchars(ucwords(str_replace('_', ' ', $st))); ?></span>
                                 </td>
                                 <td><?= $row['nama_kasir']; ?></td>
                                 <td>
                                     <div class="d-inline-flex">
+                                        <a href="?servis_detail&id=<?= (int)$row['id_perbaikan']; ?>" class="btn btn-sm btn-primary mr-1" title="Update Progress">
+                                            <i class="fas fa-tasks"></i> Progress
+                                        </a>
                                         <?php if ($_SESSION['role'] == 'kasir'): ?>
                                             <a href="#perbaikanModal" data-toggle="modal"
                                                 onclick="submit(<?= $row['id_perbaikan']; ?>)"

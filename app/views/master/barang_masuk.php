@@ -320,9 +320,9 @@ $default_bm_kode = "FZRPHONE-{$current_year}{$next_purchase_code}";
     function imeiRowHtml(no) {
         return `<tr>
             <td class="text-center imei-no">${no + 1}</td>
-            <td><input type="text" class="form-control form-control-sm imei-1" maxlength="15" inputmode="numeric" placeholder="15 digit" autocomplete="off"></td>
-            <td><input type="text" class="form-control form-control-sm imei-2" maxlength="15" inputmode="numeric" placeholder="opsional" autocomplete="off"></td>
-            <td><input type="text" class="form-control form-control-sm serial-input" placeholder="opsional" autocomplete="off"></td>
+            <td><input type="text" name="imei1[]" class="form-control form-control-sm imei-1" maxlength="15" inputmode="numeric" placeholder="15 digit" autocomplete="off"></td>
+            <td><input type="text" name="imei2[]" class="form-control form-control-sm imei-2" maxlength="15" inputmode="numeric" placeholder="opsional" autocomplete="off"></td>
+            <td><input type="text" name="serial[]" class="form-control form-control-sm serial-input" placeholder="opsional" autocomplete="off"></td>
         </tr>`;
     }
 

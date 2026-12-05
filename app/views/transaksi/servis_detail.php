@@ -2,7 +2,7 @@
 hakAkses(['admin', 'kasir']);
 $id = (int)($_GET['id'] ?? 0);
 $st = $con->prepare(
-    "SELECT p.*, pl.nama_pelanggan, pl.no_telp
+    "SELECT p.*, pl.nama AS nama_pelanggan, pl.no_telp
      FROM tb_perbaikan p
      LEFT JOIN tb_pelanggan pl ON pl.id_pelanggan = p.id_pelanggan
      WHERE p.id_perbaikan = ?"
@@ -14,7 +14,7 @@ $st->close();
 if (!$t) { echo '<div class="alert alert-danger m-4">Tiket tidak ditemukan.</div>'; return; }
 
 $spareparts = $con->query("SELECT * FROM tb_perbaikan_sparepart WHERE id_perbaikan = $id ORDER BY id ASC")->fetch_all(MYSQLI_ASSOC);
-$logs = $con->query("SELECT l.*, k.nama_karyawan FROM tb_perbaikan_status_log l LEFT JOIN tb_karyawan k ON k.id_karyawan = l.id_karyawan WHERE l.id_perbaikan = $id ORDER BY l.id ASC")->fetch_all(MYSQLI_ASSOC);
+$logs = $con->query("SELECT l.*, k.nama AS nama_karyawan FROM tb_perbaikan_status_log l LEFT JOIN tb_karyawan k ON k.id_karyawan = l.id_karyawan WHERE l.id_perbaikan = $id ORDER BY l.id ASC")->fetch_all(MYSQLI_ASSOC);
 $barangs = $con->query("SELECT id_barang, kode_barang, nama_barang, harga_jual FROM tb_barang ORDER BY nama_barang ASC")->fetch_all(MYSQLI_ASSOC);
 $total_est = (float)$t['estimasi_jasa'] + (float)$t['harga_sparepart'];
 ?>

@@ -39,7 +39,7 @@ if (isset($_POST['tambah'])) {
     $harga_perbaikan    = mysqli_real_escape_string($con, $_POST['harga_perbaikan']);
     $merk_seri_hp       = mysqli_real_escape_string($con, $_POST['merk_seri_hp']);
     $tanggal            = mysqli_real_escape_string($con, $_POST['tanggal']);
-    $status_perbaikan   = 'belum'; // Default status
+    $status_perbaikan   = 'diterima'; // Default status
 
     // Validasi input
     if (empty($id_pelanggan) || empty($harga_perbaikan) || empty($merk_seri_hp) || empty($tanggal)) {
@@ -52,11 +52,13 @@ if (isset($_POST['tambah'])) {
     mysqli_begin_transaction($con);
     
     try {
+        $tahun = (int)date('Y', strtotime($tanggal));
+        $no_tiket = 'SRV-' . $tahun . '-' . str_pad((string)nomor_berikut($con, 'servis', $tahun), 6, '0', STR_PAD_LEFT);
         $insert = mysqli_query($con, "
             INSERT INTO tb_perbaikan 
-            (id_karyawan, id_pelanggan, nama_sparepart, harga_sparepart, harga_perbaikan, merk_seri_hp, tanggal, status_perbaikan) 
+            (no_tiket, id_karyawan, id_pelanggan, nama_sparepart, harga_sparepart, harga_perbaikan, merk_seri_hp, tanggal, status_perbaikan) 
             VALUES 
-            ('$id_karyawan', '$id_pelanggan', " . ($nama_sparepart ? "'$nama_sparepart'" : "NULL") . ", '$harga_sparepart', '$harga_perbaikan', '$merk_seri_hp', '$tanggal', '$status_perbaikan')
+            ('$no_tiket', '$id_karyawan', '$id_pelanggan', " . ($nama_sparepart ? "'$nama_sparepart'" : "NULL") . ", '$harga_sparepart', '$harga_perbaikan', '$merk_seri_hp', '$tanggal', '$status_perbaikan')
         ");
 
         if (!$insert) {

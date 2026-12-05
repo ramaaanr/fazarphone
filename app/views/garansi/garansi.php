@@ -6,7 +6,7 @@ if ($q !== '') {
     $like = "%$q%";
     $st = $con->prepare(
         "SELECT p.id_penjualan, p.kode_transaksi, p.tanggal, b.nama_barang, b.masa_garansi_bulan,
-                pl.nama_pelanggan, pl.no_telp,
+                pl.nama AS nama_pelanggan, pl.no_telp,
                 DATE_ADD(p.tanggal, INTERVAL b.masa_garansi_bulan MONTH) AS garansi_sampai,
                 DATEDIFF(DATE_ADD(p.tanggal, INTERVAL b.masa_garansi_bulan MONTH), CURDATE()) AS sisa_hari,
                 (SELECT COALESCE(SUM(jumlah),0) FROM tb_retur_penjualan r WHERE r.id_penjualan = p.id_penjualan) AS qty_retur,
@@ -26,7 +26,7 @@ if ($q !== '') {
 }
 
 $klaims = $con->query(
-    "SELECT k.*, p.kode_transaksi, pl.nama_pelanggan
+    "SELECT k.*, p.kode_transaksi, pl.nama AS nama_pelanggan
      FROM tb_klaim_garansi k
      JOIN tb_penjualan p ON p.id_penjualan = k.id_penjualan
      LEFT JOIN tb_pelanggan pl ON pl.id_pelanggan = p.id_pelanggan
