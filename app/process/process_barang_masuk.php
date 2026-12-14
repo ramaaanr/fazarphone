@@ -310,7 +310,7 @@ if (isset($_GET['act']) && decrypt($_GET['act']) == 'delete' && isset($_GET['id'
                 $q_bm->bind_param('ii', $id, $barang_id);
                 $q_bm->execute();
                 if ($rbm = $q_bm->get_result()->fetch_assoc()) {
-                    stok_ubah($con, (int)$barang_id, (int)$rbm['id_gudang'], -(int)$rbm['jumlah'], 'barang_masuk', (int)$id, 'Hapus Barang Masuk', $_SESSION['id_karyawan'] ?? null);
+                    stok_ubah($con, (int)$barang_id, (int)$rbm['id_gudang'], -(int)$rbm['jumlah'], 'barang_masuk', (int)$id, 'Hapus Barang Masuk', $id_karyawan);
                 }
                 $q_bm->close();
                 $del_sg = $con->prepare("DELETE FROM tb_stok_gudang WHERE id_barang = ?");

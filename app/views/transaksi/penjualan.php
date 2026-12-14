@@ -908,7 +908,8 @@ $tagihan_csrf = tagihan_csrf_token();
             console.log('[IMEI] 3. rendered checkboxes:', $('.unit-imei-chk').length, 'visible:', $('#wrap_unit_imei').is(':visible'));
         });
     }
-</script>\n<script>
+</script>
+<script>
     function updateTempoFields() {
         var tempo = $('#metode_bayar').val() === 'tempo';
         $('#wrap_tempo_fields').toggle(tempo);
@@ -917,7 +918,7 @@ $tagihan_csrf = tagihan_csrf_token();
             $('#jatuh_tempo').val('');
             $('#dp').val('0');
         }
-        var total = parseInt(String($('#total_bayar').val() || '').replace(/\\D/g, ''), 10) || 0;
+        var total = parseInt(String($('#total_bayar').val() || '').replace(/\D/g, ''), 10) || 0;
         $('#dp').attr('max', total);
     }
 

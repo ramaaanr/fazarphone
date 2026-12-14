@@ -824,7 +824,8 @@ $default_bm_kode = "FZRPHONE-{$current_year}{$next_purchase_code}";
             });
         });
     });
-</script>\n<script>
+</script>
+<script>
     $(function() {
         function updateHutangFields() {
             var tempo = $('#metode_bayar_bm').val() === 'tempo';
