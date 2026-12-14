@@ -560,19 +560,29 @@ $tagihan_csrf = tagihan_csrf_token();
                                 </select>
                             </div>
                         </div>
-                        <div class="col-md-8" id="wrap_tempo_fields" style="display:none;">
+                        <div class="col-md-8" id="wrap_tempo_fields">
                             <div class="row">
+                                <div class="col-12 mb-2">
+                                    <small class="text-muted">Khusus Tempo/Kredit: tentukan tanggal jatuh tempo dan DP. Saldo piutang awal dihitung otomatis dari total transaksi dikurangi DP.</small>
+                                </div>
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="jatuh_tempo">Jatuh Tempo</label>
+                                        <label for="jatuh_tempo">Tanggal Jatuh Tempo</label>
                                         <input type="date" class="form-control" id="jatuh_tempo" name="jatuh_tempo">
                                     </div>
                                 </div>
                                 <div class="col-md-6" id="wrap_dp_field">
                                     <div class="form-group">
-                                        <label for="dp">Uang Muka / DP (Rp)</label>
+                                        <label for="dp">DP / Pembayaran Awal (Rp)</label>
                                         <input type="number" class="form-control" id="dp" name="dp" min="0" step="1" value="0">
                                         <small class="form-text text-muted">DP langsung dicatat sebagai pembayaran pertama.</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="saldo_awal_piutang">Saldo Awal Piutang (otomatis)</label>
+                                        <input type="text" class="form-control" id="saldo_awal_piutang" value="Rp. 0" readonly>
+                                        <small class="form-text text-muted">Total transaksi dikurangi DP.</small>
                                     </div>
                                 </div>
                             </div>
@@ -711,6 +721,11 @@ $tagihan_csrf = tagihan_csrf_token();
         } else {
             $('[name="total_bayar"]').val('');
             $('[name="point_total"]').val('');
+        }
+
+        // Perbarui saldo awal piutang setelah total penjualan berubah.
+        if (typeof updateTempoFields === 'function') {
+            updateTempoFields();
         }
     }
 </script>
@@ -911,20 +926,41 @@ $tagihan_csrf = tagihan_csrf_token();
 </script>
 <script>
     function updateTempoFields() {
-        var tempo = $('#metode_bayar').val() === 'tempo';
-        $('#wrap_tempo_fields').toggle(tempo);
-        $('#jatuh_tempo').prop('required', tempo);
-        if (!tempo) {
-            $('#jatuh_tempo').val('');
-            $('#dp').val('0');
+        var metode = document.getElementById('metode_bayar');
+        var wrapper = document.getElementById('wrap_tempo_fields');
+        if (!metode || !wrapper) return;
+
+        var tempo = metode.value === 'tempo';
+        // Native DOM API: field tetap bisa dipakai walau binding jQuery gagal.
+        wrapper.style.display = tempo ? '' : 'none';
+
+        var tanggal = document.getElementById('jatuh_tempo');
+        var dpField = document.getElementById('dp');
+        var saldoField = document.getElementById('saldo_awal_piutang');
+        var qtyField = document.getElementById('stok_dijual');
+        var totalField = document.getElementById('total_bayar');
+
+        if (tanggal) {
+            tanggal.required = tempo;
+            if (!tempo) tanggal.value = '';
         }
-        var total = parseInt(String($('#total_bayar').val() || '').replace(/\D/g, ''), 10) || 0;
-        $('#dp').attr('max', total);
+        if (dpField && !tempo) dpField.value = '0';
+
+        var qty = parseInt((qtyField && qtyField.value) || '0', 10) || 0;
+        var totalText = (totalField && totalField.value) || '';
+        var total = qty > 0 ? (parseInt(totalText.replace(/[^0-9]/g, ''), 10) || 0) : 0;
+        var dp = parseInt((dpField && dpField.value) || '0', 10) || 0;
+        if (dpField) dpField.max = String(total);
+
+        if (saldoField) {
+            var sisa = Math.max(0, total - dp);
+            saldoField.value = 'Rp. ' + new Intl.NumberFormat('id-ID').format(sisa);
+        }
     }
 
     $(function() {
         $(document).on('change', '#metode_bayar', updateTempoFields);
-        $(document).on('input change', '#total_bayar', updateTempoFields);
+        $(document).on('input change', '#total_bayar, #dp', updateTempoFields);
 
         $('#penjualanModal').on('show.bs.modal', function() {
             if ($('[name="tambah"]').is(':visible')) {
@@ -959,5 +995,21 @@ $tagihan_csrf = tagihan_csrf_token();
             }
         });
     });
+</script>
+<script>
+    // Fallback native listener: perubahan metode tetap membuka field Tempo meski
+    // event delegation jQuery pada halaman ini tidak terpasang.
+    (function () {
+        var method = document.getElementById('metode_bayar');
+        if (!method) return;
+
+        method.addEventListener('change', updateTempoFields);
+        document.addEventListener('input', function (event) {
+            if (event.target && ['total_bayar', 'dp', 'stok_dijual'].includes(event.target.id)) {
+                updateTempoFields();
+            }
+        });
+        updateTempoFields();
+    })();
 </script>
 
