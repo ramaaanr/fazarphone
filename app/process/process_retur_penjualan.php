@@ -11,9 +11,19 @@ if (!isset($_SESSION['role']) || !in_array($_SESSION['role'], ['admin', 'kasir']
     exit;
 }
 
-$id_karyawan = (int)($_SESSION['id_karyawan'] ?? 1);
+$id_karyawan = (int) ($_SESSION['id'] ?? 0);
+if ($id_karyawan <= 0) {
+    $_SESSION['error'] = 'Sesi kasir tidak valid.';
+    header('Location: ../?retur_penjualan');
+    exit;
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['simpan'])) {
+    if (!tagihan_csrf_valid($_POST['csrf_token'] ?? null)) {
+        $_SESSION['error'] = 'Sesi formulir tidak valid. Muat ulang halaman lalu coba kembali.';
+        header('Location: ../?retur_penjualan');
+        exit;
+    }
     $id_penjualan = (int)($_POST['id_penjualan'] ?? 0);
     $jumlah = (int)($_POST['jumlah'] ?? 0);
     $alasan = $_POST['alasan'] ?? 'cacat';

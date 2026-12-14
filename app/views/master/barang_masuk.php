@@ -6,6 +6,8 @@ if (!defined('MAIN_ACCESS')) {
 }
 
 hakAkses(['admin']);
+include_once(__DIR__ . '/../../config/tagihan.php');
+$tagihan_csrf = tagihan_csrf_token();
 
 // Get current year for default kode pengadaan
 $current_year = date('y'); // Last two digits of the year
@@ -584,6 +586,8 @@ $default_bm_kode = "FZRPHONE-{$current_year}{$next_purchase_code}";
                         <th>Total Barang</th>
                         <th>Total Harga</th>
                         <th>Tanggal</th>
+                        <th>Metode</th>
+                        <th>Jatuh Tempo</th>
                         <th>Aksi</th>
                     </tr>
                 </thead>
@@ -605,6 +609,8 @@ $default_bm_kode = "FZRPHONE-{$current_year}{$next_purchase_code}";
                             <td><?= $barangCount; ?> item</td>
                             <td>Rp. <?= number_format($row['total_harga'], 0, ',', '.'); ?></td>
                             <td><?= date('d/m/Y', strtotime($row['tanggal'])); ?></td>
+                            <td><?= htmlspecialchars($row['metode_bayar'] ?? 'tunai'); ?></td>
+                            <td><?= htmlspecialchars($row['jatuh_tempo'] ?? '-'); ?></td>
                             <td>
                                 <a href="#barangMasukModal" data-toggle="modal" onclick="submit(<?= $row['id_barang_masuk']; ?>)" class="btn btn-sm btn-info" title="Lihat Detail"><i class="fas fa-eye"></i></a>
                                 <a href="<?= base_url(); ?>process/process_barang_masuk.php?act=<?= encrypt('delete'); ?>&id=<?= encrypt($row['id_barang_masuk']); ?>" class="btn btn-sm btn-danger btn-hapus" title="Hapus Pengadaan"><i class="fas fa-trash"></i></a>
@@ -621,6 +627,7 @@ $default_bm_kode = "FZRPHONE-{$current_year}{$next_purchase_code}";
 <div class="modal fade" id="barangMasukModal" tabindex="-1" role="dialog">
     <div class="modal-dialog modal-xl">
         <form method="post" action="<?= base_url(); ?>process/process_barang_masuk.php">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($tagihan_csrf); ?>">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title"></h5>
@@ -653,6 +660,21 @@ $default_bm_kode = "FZRPHONE-{$current_year}{$next_purchase_code}";
                             <div class="form-group">
                                 <label>Tanggal Pengadaan</label>
                                 <input type="date" name="tanggal" class="form-control" value="<?= date('Y-m-d'); ?>" required>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>Metode Pembayaran Vendor</label>
+                                <select name="metode_bayar" id="metode_bayar_bm" class="form-control" required>
+                                    <option value="tunai">Tunai</option>
+                                    <option value="tempo">Tempo / Hutang</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4" id="wrap_jatuh_tempo_bm" style="display:none;">
+                            <div class="form-group">
+                                <label>Jatuh Tempo</label>
+                                <input type="date" name="jatuh_tempo" id="jatuh_tempo_bm" class="form-control">
                             </div>
                         </div>
                         <div class="col-md-4">
@@ -800,6 +822,23 @@ $default_bm_kode = "FZRPHONE-{$current_year}{$next_purchase_code}";
                     window.location.href = href;
                 }
             });
+        });
+    });
+</script>
+<script>
+    $(function() {
+        function updateHutangFields() {
+            var tempo = $('#metode_bayar_bm').val() === 'tempo';
+            $('#wrap_jatuh_tempo_bm').toggle(tempo);
+            $('#jatuh_tempo_bm').prop('required', tempo);
+            if (!tempo) $('#jatuh_tempo_bm').val('');
+        }
+        $(document).on('change', '#metode_bayar_bm', updateHutangFields);
+        $('#barangMasukModal').on('show.bs.modal', updateHutangFields);
+        $('#barangMasukModal').on('hidden.bs.modal', function() {
+            $('#metode_bayar_bm').val('tunai');
+            $('#jatuh_tempo_bm').val('').prop('required', false);
+            updateHutangFields();
         });
     });
 </script>

@@ -1,5 +1,7 @@
 <?php
 hakAkses(['admin', 'kasir']);
+include_once(__DIR__ . '/../../config/tagihan.php');
+$csrf_token = tagihan_csrf_token();
 $penjualans = $con->query("SELECT id_penjualan, kode_transaksi, tanggal, stok_dijual, total_bayar FROM tb_penjualan ORDER BY id_penjualan DESC LIMIT 100")->fetch_all(MYSQLI_ASSOC);
 $returs = $con->query(
     "SELECT r.*, p.kode_transaksi
@@ -14,6 +16,7 @@ $returs = $con->query(
         <div class="card-header"><strong>Buat Retur Penjualan</strong></div>
         <div class="card-body">
             <form action="<?= base_url(); ?>process/process_retur_penjualan.php" method="POST">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token); ?>">
                 <div class="row">
                     <div class="col-md-4 form-group">
                         <label>Transaksi Penjualan</label>
