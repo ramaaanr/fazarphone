@@ -11,6 +11,12 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'admin') {
     header('Location: ../');
     exit;
 }
+$id_karyawan = (int) ($_SESSION['id'] ?? 0);
+if ($id_karyawan <= 0) {
+    $_SESSION['error'] = 'Sesi admin tidak valid.';
+    header('Location: ../?barang_masuk');
+    exit;
+}
 
 if (isset($_POST['tambah'])) {
     if (!tagihan_csrf_valid($_POST['csrf_token'] ?? null)) {
@@ -24,8 +30,7 @@ if (isset($_POST['tambah'])) {
     $metode_bayar   = (string) ($_POST['metode_bayar'] ?? 'tunai');
     $jatuh_tempo    = trim((string) ($_POST['jatuh_tempo'] ?? ''));
     $id_gudang      = (int)($_POST['id_gudang'] ?? 1);
-    $id_karyawan    = (int) ($_SESSION['id'] ?? 0);
-    if ($id_karyawan <= 0 || !tagihan_tanggal_valid($tanggal) || (int) $id_vendor <= 0 || $id_gudang <= 0) {
+    if (!tagihan_tanggal_valid($tanggal) || (int) $id_vendor <= 0 || $id_gudang <= 0) {
         $_SESSION['error'] = 'Vendor, tanggal, atau gudang pengadaan tidak valid.';
         header('Location: ../?barang_masuk');
         exit;
