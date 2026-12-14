@@ -1,5 +1,7 @@
 <?php
 hakAkses(['admin', 'kasir']);
+require_once __DIR__ . '/../../config/servis.php';
+$csrfToken = servis_csrf_token();
 $q = trim($_GET['q'] ?? '');
 $hasil = [];
 if ($q !== '') {
@@ -65,6 +67,7 @@ $klaims = $con->query(
                         <td>
                             <?php if ($aktif): ?>
                             <form action="<?= base_url(); ?>process/process_garansi.php" method="POST" class="form-inline">
+                                <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
                                 <input type="hidden" name="id_penjualan" value="<?= (int)$h['id_penjualan']; ?>">
                                 <input type="text" name="keluhan" class="form-control form-control-sm mr-1" placeholder="Keluhan" required>
                                 <button type="submit" name="buat_klaim" class="btn btn-warning btn-sm">Klaim</button>
@@ -96,6 +99,7 @@ $klaims = $con->query(
                         <td>
                             <?php if ($k['status'] !== 'selesai' && $k['status'] !== 'ditolak'): ?>
                             <form action="<?= base_url(); ?>process/process_garansi.php" method="POST" class="form-inline">
+                                <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
                                 <input type="hidden" name="id_klaim" value="<?= (int)$k['id_klaim']; ?>">
                                 <select name="resolusi" class="form-control form-control-sm mr-1">
                                     <option value="servis">Servis (Rp0)</option>
