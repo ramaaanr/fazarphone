@@ -97,9 +97,9 @@ function tagihan_sisa_terkunci(mysqli $con, string $jenis, int $id_sumber): floa
     }
 
     if ($jenis === 'piutang') {
-        $st = $con->prepare('SELECT CAST(total_bayar AS DECIMAL(15,2)) AS total FROM tb_penjualan WHERE id_penjualan = ? AND metode_bayar = 'tempo' FOR UPDATE');
+        $st = $con->prepare("SELECT CAST(total_bayar AS DECIMAL(15,2)) AS total FROM tb_penjualan WHERE id_penjualan = ? AND metode_bayar = 'tempo' FOR UPDATE");
     } else {
-        $st = $con->prepare('SELECT CAST(total_harga AS DECIMAL(15,2)) AS total FROM tb_barang_masuk WHERE id_barang_masuk = ? AND metode_bayar = 'tempo' FOR UPDATE');
+        $st = $con->prepare("SELECT CAST(total_harga AS DECIMAL(15,2)) AS total FROM tb_barang_masuk WHERE id_barang_masuk = ? AND metode_bayar = 'tempo' FOR UPDATE");
     }
     $st->bind_param('i', $id_sumber);
     $st->execute();
