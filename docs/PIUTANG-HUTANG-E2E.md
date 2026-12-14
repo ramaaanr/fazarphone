@@ -32,7 +32,7 @@ Tes ini memvalidasi aturan metode tunai/tempo, pelanggan, tanggal jatuh tempo, D
 ## Manual E2E — Piutang
 
 1. Login sebagai admin atau kasir.
-2. Buka **Penjualan** dan buat transaksi untuk pelanggan terdaftar, pilih **Tempo / Kredit**, tentukan jatuh tempo, misalnya 7 hari setelah tanggal transaksi, dan isi DP, misalnya Rp500.000.
+2. Buka **Penjualan** dan buat transaksi untuk pelanggan terdaftar. Setelah memilih **Tempo / Kredit**, pastikan field tanggal jatuh tempo, DP/pembayaran awal, dan saldo awal piutang muncul. Isi tanggal jatuh tempo (misalnya 7 hari setelah tanggal transaksi) dan DP (misalnya Rp500.000). Saldo awal piutang harus otomatis tampil sebesar total transaksi dikurangi DP. Uji juga DP Rp0 agar seluruh total menjadi piutang.
 3. Simpan transaksi. Buka **Transaksi → Piutang & Hutang → Piutang Usaha**. Pastikan total, DP dibayar, dan sisa sesuai.
 4. Bayar sebagian, misalnya Rp250.000. Pastikan sisa berkurang dan riwayat menampilkan kasir yang benar.
 5. Coba masukkan nominal lebih besar dari sisa tagihan. Server harus menolak dan saldo tidak berubah.
