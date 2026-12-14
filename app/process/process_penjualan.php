@@ -54,6 +54,12 @@ if (isset($_POST['tambah']) || isset($_POST['ubah'])) {
     $transaction_started = false;
     try {
         [$id_barang, $id_pelanggan, $stok_dijual, $tanggal, $metode, $jatuh_tempo, $dp] = validasi_form_penjualan($_POST);
+        $stCustomer = $con->prepare('SELECT id_pelanggan FROM tb_pelanggan WHERE id_pelanggan = ?');
+        $stCustomer->bind_param('i', $id_pelanggan);
+        $stCustomer->execute();
+        $customer_exists = $stCustomer->get_result()->fetch_assoc() !== null;
+        $stCustomer->close();
+        if (!$customer_exists) throw new Exception('Pelanggan tidak ditemukan. Pilih pelanggan terdaftar.');
         $id_gudang = (int) ($_POST['id_gudang'] ?? 1);
         if ($id_gudang <= 0) throw new Exception('Gudang tidak valid.');
 

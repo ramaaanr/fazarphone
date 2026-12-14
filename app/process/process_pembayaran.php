@@ -10,6 +10,7 @@ if (!isset($_SESSION['role']) || !in_array($_SESSION['role'], ['admin', 'kasir']
     exit;
 }
 
+$redirect_tab = ($_POST['jenis'] ?? 'piutang') === 'hutang' ? 'hutang' : 'piutang';
 $id_karyawan = (int) ($_SESSION['id'] ?? 0);
 if ($id_karyawan <= 0 || $_SERVER['REQUEST_METHOD'] !== 'POST') {
     $_SESSION['error'] = 'Permintaan pembayaran tidak valid.';
@@ -18,11 +19,9 @@ if ($id_karyawan <= 0 || $_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 if (!tagihan_csrf_valid($_POST['csrf_token'] ?? null)) {
     $_SESSION['error'] = 'Sesi formulir kedaluwarsa. Muat ulang halaman lalu coba kembali.';
-    header('Location: ../?piutang_hutang&tab=piutang');
+    header('Location: ../?piutang_hutang&tab=' . $redirect_tab);
     exit;
 }
-
-$redirect_tab = ($_POST['jenis'] ?? 'piutang') === 'hutang' ? 'hutang' : 'piutang';
 
 if (isset($_POST['bayar'])) {
     $jenis = $_POST['jenis'] ?? '';
