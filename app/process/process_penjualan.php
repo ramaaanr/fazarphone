@@ -22,7 +22,8 @@ function generateKodeTransaksi($con)
 
 function nilai_form_rupiah($value): float
 {
-    return (float) preg_replace('/\D/', '', (string) $value);
+    $amount = filter_var($value, FILTER_VALIDATE_FLOAT);
+    return $amount === false ? -1.0 : (float) $amount;
 }
 
 function validasi_form_penjualan(array $data): array
