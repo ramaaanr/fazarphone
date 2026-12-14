@@ -6,6 +6,8 @@ if (!defined('MAIN_ACCESS')) {
 }
 
 hakAkses(['admin', 'kasir']);
+include_once(__DIR__ . '/../../config/tagihan.php');
+$tagihan_csrf = tagihan_csrf_token();
 ?>
 <script>
     function submit(x) {
@@ -412,6 +414,7 @@ hakAkses(['admin', 'kasir']);
     <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
             <form action="<?= base_url(); ?>process/process_penjualan.php" method="post">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($tagihan_csrf); ?>">
                 <div class="modal-header">
                     <h5 class="modal-title" id="exampleModalLabel">Tambah Penjualan</h5>
                     <button class="close" type="button" data-dismiss="modal" aria-label="Close">
@@ -546,6 +549,32 @@ hakAkses(['admin', 'kasir']);
                             <div class="form-group">
                                 <label for="point_total">Total Point</label>
                                 <input type="text" class="form-control" id="point_total" name="point_total" readonly>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="metode_bayar">Metode Pembayaran</label>
+                                <select class="form-control" id="metode_bayar" name="metode_bayar" required>
+                                    <option value="tunai">Tunai</option>
+                                    <option value="tempo">Tempo / Kredit</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-8" id="wrap_tempo_fields" style="display:none;">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="jatuh_tempo">Jatuh Tempo</label>
+                                        <input type="date" class="form-control" id="jatuh_tempo" name="jatuh_tempo">
+                                    </div>
+                                </div>
+                                <div class="col-md-6" id="wrap_dp_field">
+                                    <div class="form-group">
+                                        <label for="dp">Uang Muka / DP (Rp)</label>
+                                        <input type="number" class="form-control" id="dp" name="dp" min="0" step="1" value="0">
+                                        <small class="form-text text-muted">DP langsung dicatat sebagai pembayaran pertama.</small>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                         <div class="col-md-12" id="wrap_unit_imei" style="display:none;">
@@ -879,4 +908,55 @@ hakAkses(['admin', 'kasir']);
             console.log('[IMEI] 3. rendered checkboxes:', $('.unit-imei-chk').length, 'visible:', $('#wrap_unit_imei').is(':visible'));
         });
     }
+</script>\n<script>
+    function updateTempoFields() {
+        var tempo = $('#metode_bayar').val() === 'tempo';
+        $('#wrap_tempo_fields').toggle(tempo);
+        $('#jatuh_tempo').prop('required', tempo);
+        if (!tempo) {
+            $('#jatuh_tempo').val('');
+            $('#dp').val('0');
+        }
+        var total = parseInt(String($('#total_bayar').val() || '').replace(/\\D/g, ''), 10) || 0;
+        $('#dp').attr('max', total);
+    }
+
+    $(function() {
+        $(document).on('change', '#metode_bayar', updateTempoFields);
+        $(document).on('input change', '#total_bayar', updateTempoFields);
+
+        $('#penjualanModal').on('show.bs.modal', function() {
+            if ($('[name="tambah"]').is(':visible')) {
+                $('#metode_bayar').val('tunai');
+                $('#dp').prop('disabled', false).val('0');
+                $('#wrap_dp_field').show();
+            }
+            updateTempoFields();
+        });
+
+        $('#penjualanModal').on('hidden.bs.modal', function() {
+            $('#metode_bayar').val('tunai');
+            $('#jatuh_tempo').val('').prop('required', false);
+            $('#dp').val('0').prop('disabled', false);
+            $('#wrap_dp_field').show();
+            updateTempoFields();
+        });
+
+        // Populate terms after the existing edit modal AJAX request returns.
+        $(document).ajaxSuccess(function(event, xhr, settings) {
+            if (!settings.url || settings.url.indexOf('view_penjualan.php') === -1) return;
+            try {
+                var data = JSON.parse(xhr.responseText);
+                var editing = $('[name="ubah"]').is(':visible');
+                $('#metode_bayar').val(data.metode_bayar || 'tunai');
+                $('#jatuh_tempo').val(data.jatuh_tempo || '');
+                $('#dp').val('0').prop('disabled', editing);
+                $('#wrap_dp_field').toggle(!editing);
+                updateTempoFields();
+            } catch (e) {
+                console.error('Gagal membaca termin penjualan:', e);
+            }
+        });
+    });
 </script>
+

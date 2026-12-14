@@ -4,12 +4,32 @@ include('../config/conn.php');
 include('../config/function.php');
 include('../config/stok.php');
 include('../config/imei.php');
+include('../config/tagihan.php');
+
+if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'admin') {
+    $_SESSION['error'] = 'Akses ditolak.';
+    header('Location: ../');
+    exit;
+}
 
 if (isset($_POST['tambah'])) {
-    $bm_kode        = $_POST['bm_kode'];
+    if (!tagihan_csrf_valid($_POST['csrf_token'] ?? null)) {
+        $_SESSION['error'] = 'Sesi formulir tidak valid. Muat ulang halaman lalu coba kembali.';
+        header('Location: ../?barang_masuk');
+        exit;
+    }
+    $bm_kode        = trim((string) ($_POST['bm_kode'] ?? ''));
     $id_vendor      = $_POST['id_vendor'];
-    $tanggal        = $_POST['tanggal'];
+    $tanggal        = trim((string) ($_POST['tanggal'] ?? ''));
+    $metode_bayar   = (string) ($_POST['metode_bayar'] ?? 'tunai');
+    $jatuh_tempo    = trim((string) ($_POST['jatuh_tempo'] ?? ''));
     $id_gudang      = (int)($_POST['id_gudang'] ?? 1);
+    $id_karyawan    = (int) ($_SESSION['id'] ?? 0);
+    if ($id_karyawan <= 0 || !tagihan_tanggal_valid($tanggal) || (int) $id_vendor <= 0 || $id_gudang <= 0) {
+        $_SESSION['error'] = 'Vendor, tanggal, atau gudang pengadaan tidak valid.';
+        header('Location: ../?barang_masuk');
+        exit;
+    }
 
     // Data barang baru
     $kode_barang    = $_POST['kode_barang'];
@@ -20,6 +40,11 @@ if (isset($_POST['tambah'])) {
     $harga_jual     = $_POST['harga_jual'];
     $deskripsi_barang = $_POST['deskripsi_barang'];
     $jumlah         = $_POST['jumlah'];
+    if (!is_array($kode_barang) || count($kode_barang) === 0) {
+        $_SESSION['error'] = 'Tambahkan minimal satu barang pada pengadaan.';
+        header('Location: ../?barang_masuk');
+        exit;
+    }
 
     // Grid IMEI per kartu barang: imei_count[i] = jumlah baris IMEI kartu ke-i,
     // baris imei1/imei2/serial digabung flat dan dipotong per kartu dengan kursor.
@@ -43,11 +68,22 @@ if (isset($_POST['tambah'])) {
         $total_barang += $jumlah[$i];
     }
 
-    // Insert barang masuk header
-    $insert_bm = mysqli_query($con, "
-        INSERT INTO tb_barang_masuk (bm_kode, id_vendor, total_masuk, total_harga, tanggal) 
-        VALUES ('$bm_kode', '$id_vendor', '$total_barang', '$total_harga', '$tanggal')
-    ");
+    try {
+        $tagihan = tagihan_validasi_tempo($metode_bayar, $jatuh_tempo !== '' ? $jatuh_tempo : null, (int) $id_vendor, $tanggal, (float) $total_harga, 0);
+    } catch (Throwable $e) {
+        mysqli_rollback($con);
+        mysqli_autocommit($con, true);
+        $_SESSION['error'] = $e->getMessage();
+        header('Location: ../?barang_masuk');
+        exit;
+    }
+
+    // Simpan termin vendor pada header; jatuh tempo kosong untuk pembelian tunai.
+    $stHeader = $con->prepare('INSERT INTO tb_barang_masuk (bm_kode, id_vendor, total_masuk, total_harga, tanggal, metode_bayar, jatuh_tempo) VALUES (?, ?, ?, ?, ?, ?, ?)');
+    $stHeader->bind_param('siidsss', $bm_kode, $id_vendor, $total_barang, $total_harga, $tanggal, $tagihan['metode_bayar'], $tagihan['jatuh_tempo']);
+    $insert_bm = $stHeader->execute();
+    if (!$insert_bm) $pesan_error = $stHeader->error;
+    $stHeader->close();
 
     if ($insert_bm) {
         $id_barang_masuk = mysqli_insert_id($con);
@@ -97,7 +133,7 @@ if (isset($_POST['tambah'])) {
             }
 
             try {
-                stok_ubah($con, (int)$id_barang, $id_gudang, (int)$jml, 'barang_masuk', (int)$id_barang_masuk, "Barang Masuk $bm_kode", $_SESSION['id_karyawan'] ?? null);
+                stok_ubah($con, (int)$id_barang, $id_gudang, (int)$jml, 'barang_masuk', (int)$id_barang_masuk, "Barang Masuk $bm_kode", $id_karyawan);
 
                 // Unit serial (IMEI): baris grid = qty, kolom IMEI 1 wajib valid Luhn
                 $n_rows = (int)($imei_counts[$i] ?? 0);
@@ -200,6 +236,20 @@ if (isset($_GET['act']) && decrypt($_GET['act']) == 'delete' && isset($_GET['id'
 
     mysqli_autocommit($con, false);
     $query_success = true;
+
+    // Jangan hapus sumber hutang yang sudah memiliki histori pembayaran.
+    $stPaid = $con->prepare("SELECT COUNT(*) AS total FROM tb_pembayaran WHERE jenis = 'hutang' AND id_sumber = ?");
+    $stPaid->bind_param('i', $id);
+    $stPaid->execute();
+    $has_payment = (int) $stPaid->get_result()->fetch_assoc()['total'] > 0;
+    $stPaid->close();
+    if ($has_payment) {
+        mysqli_rollback($con);
+        mysqli_autocommit($con, true);
+        $_SESSION['error'] = 'Pengadaan dengan histori pembayaran tidak dapat dihapus.';
+        header('Location: ../?barang_masuk');
+        exit;
+    }
 
     // Ambil daftar id_barang yang akan dihapus dari detail
     $get_barang_ids = mysqli_query($con, "SELECT id_barang FROM tb_bm_detail WHERE id_barang_masuk = '$id'");
