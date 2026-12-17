@@ -47,6 +47,18 @@ if(isset($_POST['id'])){
     $data['gudang_stok'] = $stG->get_result()->fetch_all(MYSQLI_ASSOC);
     $stG->close();
 
+    $stU = $con->prepare(
+        "SELECT u.imei, u.imei2, u.serial_number, u.status, g.nama AS nama_gudang
+         FROM tb_unit_serial u
+         JOIN tb_gudang g ON g.id_gudang = u.id_gudang
+         WHERE u.id_barang = ?
+         ORDER BY u.id_unit ASC"
+    );
+    $stU->bind_param('i', $id);
+    $stU->execute();
+    $data['unit_serial'] = $stU->get_result()->fetch_all(MYSQLI_ASSOC);
+    $stU->close();
+
     echo json_encode($data);
 }
 ?>

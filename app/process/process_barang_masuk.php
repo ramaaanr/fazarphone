@@ -111,11 +111,13 @@ if (isset($_POST['tambah'])) {
 
             // Untuk pengadaan barang, selalu insert sebagai barang baru
             // Tidak mengecek kode barang yang sama karena setiap barang dalam pengadaan adalah item yang berbeda
+            $pakai_imei_flag = ((int)($imei_counts[$i] ?? 0) > 0) ? 1 : 0;
+            $masa_garansi    = max(0, (int)($_POST['masa_garansi_bulan'][$i] ?? 0));
             $insert_barang = mysqli_query($con, "
                 INSERT INTO tb_barang 
-                (kode_barang, nama_barang, id_jenis, point_barang, deskripsi_barang, harga_beli, harga_jual, stok_barang) 
+                (kode_barang, nama_barang, id_jenis, point_barang, deskripsi_barang, harga_beli, harga_jual, stok_barang, pakai_imei, masa_garansi_bulan) 
                 VALUES 
-                ('$kode', '$nama', '$jenis', '$point', '$deskripsi', '$h_beli', '$h_jual', '0')
+                ('$kode', '$nama', '$jenis', '$point', '$deskripsi', '$h_beli', '$h_jual', '0', '$pakai_imei_flag', '$masa_garansi')
             ");
 
             if (!$insert_barang) {

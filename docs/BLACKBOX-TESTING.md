@@ -52,9 +52,9 @@ Dokumen hidup untuk pengujian blackbox per milestone (**M1–M6**). Setiap miles
 
 | ID | Fitur / Menu | Input & Langkah Uji | Output yang Diharapkan | Status |
 |---|---|---|---|---|
-| **BB-M4-01** | Tiket & Estimasi (`?servis_detail&id=...`) | Buat tiket baru, isi diagnosis & estimasi jasa, coba ubah status ke `proses` sebelum disetujui. | Transisi ke `proses` **ditolak** sebelum klik **Setuju**. | [ ] |
-| **BB-M4-02** | Multi-Sparepart & Potong Stok | Tambah sparepart dari inventori, setujui estimasi, ubah status ke `siap_diambil`. | Stok sparepart terpotong **tepat sekali** (`stok_terpotong=1`); tombol **Kirim WhatsApp** muncul. | [ ] |
-| **BB-M4-03** | Pengakuan Pendapatan Servis | Ubah status dari `siap_diambil` ke `sudah_diambil`, cek **Jurnal Umum**. | Pendapatan servis (`4-2000`) baru muncul di `vw_jurnal` setelah status `sudah_diambil`. | [ ] |
+| **BB-M4-01** | Tiket & Estimasi (`?servis_detail&id=...`) | Buat tiket baru, isi diagnosis & estimasi jasa, coba ubah status ke `proses` sebelum disetujui. | Transisi ke `proses` **ditolak** sebelum klik **Setuju**. | [DONE] |
+| **BB-M4-02** | Multi-Sparepart & Potong Stok | Tambah sparepart dari inventori, setujui estimasi, ubah status ke `siap_diambil`. | Stok sparepart terpotong **tepat sekali** (`stok_terpotong=1`); tombol **Kirim WhatsApp** muncul. | [DONE] |
+| **BB-M4-03** | Pengakuan Pendapatan Servis | Ubah status dari `siap_diambil` ke `sudah_diambil`, cek **Jurnal Umum**. | Pendapatan servis (`4-2000`) baru muncul di `vw_jurnal` setelah status `sudah_diambil`. | [DONE] |
 
 ## M5 — Pelanggan, Piutang/Hutang, Garansi & Retur (AR-02)
 

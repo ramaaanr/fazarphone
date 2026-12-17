@@ -173,6 +173,9 @@ $poin_saat_ini = $poin_terkumpul - $poin_terpakai;
                                 <td>Rp. <?= number_format($data['harga_jual'], 0, ',', '.'); ?></td>
                                 <td>
                                     <strong class="text-success">Rp. <?= number_format($data['total_bayar'], 0, ',', '.'); ?></strong>
+                                    <?php if (($data['metode_bayar'] ?? 'tunai') === 'tempo'): ?>
+                                        <br><a href="?tagihan_garansi" class="badge badge-warning">Cicilan / Tempo</a>
+                                    <?php endif; ?>
                                 </td>
                                 <td>
                                     <span class="badge badge-primary">+<?= $data['point_total']; ?> poin</span>

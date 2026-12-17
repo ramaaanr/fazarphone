@@ -614,6 +614,13 @@ $is_kasir = ($_SESSION['role'] === 'kasir');
                     });
                     gHtml += '</tbody></table>';
                 }
+                if (data.unit_serial && data.unit_serial.length > 0) {
+                    gHtml += '<table class="table table-sm table-bordered mt-2 mb-0"><thead><tr><th>IMEI 1</th><th>IMEI 2</th><th>Serial</th><th>Gudang</th><th>Status</th></tr></thead><tbody>';
+                    data.unit_serial.forEach(function(u) {
+                        gHtml += `<tr><td><code>${u.imei || '-'}</code></td><td><code>${u.imei2 || '-'}</code></td><td>${u.serial_number || '-'}</td><td>${u.nama_gudang}</td><td><span class="badge badge-info">${u.status}</span></td></tr>`;
+                    });
+                    gHtml += '</tbody></table>';
+                }
                 $('#view_stok_barang').html(gHtml);
                 $('#view_deskripsi_barang').text(data.deskripsi_barang);
                 

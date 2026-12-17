@@ -31,6 +31,13 @@
             <span>Riwayat Pembelian</span></a>
     </li>
 
+    <!-- Nav Item - Tagihan & Garansi Saya -->
+    <li class="nav-item <?= isset($tagihan_garansi) ? 'active' : ''; ?>">
+        <a class="nav-link" href="?tagihan_garansi">
+            <i class="fas fa-fw fa-file-invoice-dollar"></i>
+            <span>Tagihan &amp; Garansi Saya</span></a>
+    </li>
+
     <!-- Nav Item - Riwayat Perbaikan -->
     <li class="nav-item <?= isset($riwayat_perbaikan) ? 'active' : ''; ?>">
         <a class="nav-link" href="?riwayat_perbaikan">

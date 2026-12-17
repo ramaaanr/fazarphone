@@ -156,7 +156,22 @@ $e = static fn($value): string => htmlspecialchars((string) ($value ?? ''), ENT_
                     <?php else: ?><p class="text-muted">Tiket sudah berada pada status akhir.</p><?php endif; ?>
                     <ul class="list-group list-group-flush">
                         <?php foreach ($statusLogs as $log): ?>
-                            <li class="list-group-item py-2"><strong><?= $e($log['status']); ?></strong> — <?= $e($log['waktu']); ?><br><small><?= $e($log['nama_karyawan'] ?? ''); ?> · <?= $e($log['catatan']); ?></small></li>
+                            <li class="list-group-item py-2">
+                                <strong><?= $e($log['status']); ?></strong> — <?= $e($log['waktu']); ?>
+                                <br><small class="text-muted"><?= $e($log['nama_karyawan'] ?? ''); ?></small>
+                                <?php
+                                $cat_raw = $log['catatan'] ?? '';
+                                $cat_json = json_decode($cat_raw, true);
+                                if (is_array($cat_json)): ?>
+                                    <div class="mt-1">
+                                        <?php foreach ($cat_json as $ck => $cv): ?>
+                                            <span class="badge badge-light border mr-1"><?= $e(ucwords(str_replace('_', ' ', (string)$ck))); ?>: <strong><?= $e(is_scalar($cv) ? (string)$cv : json_encode($cv)); ?></strong></span>
+                                        <?php endforeach; ?>
+                                    </div>
+                                <?php elseif ($cat_raw !== ''): ?>
+                                    <div><small><?= $e($cat_raw); ?></small></div>
+                                <?php endif; ?>
+                            </li>
                         <?php endforeach; ?>
                     </ul>
                 </div>
@@ -208,7 +223,23 @@ $e = static fn($value): string => htmlspecialchars((string) ($value ?? ''), ENT_
         <div class="card-body">
             <div class="table-responsive"><table class="table table-sm table-striped"><thead><tr><th>Waktu</th><th>Aktivitas</th><th>Actor</th><th>Detail</th></tr></thead><tbody>
                 <?php foreach ($activities as $activity): ?>
-                    <tr><td><?= $e($activity['waktu']); ?></td><td><?= $e($activity['aksi']); ?></td><td><?= $e($activity['nama_karyawan'] ?? ''); ?></td><td><code><?= $e($activity['detail']); ?></code></td></tr>
+                    <tr>
+                        <td><?= $e($activity['waktu']); ?></td>
+                        <td><span class="badge badge-secondary"><?= $e($activity['aksi']); ?></span></td>
+                        <td><?= $e($activity['nama_karyawan'] ?? ''); ?></td>
+                        <td>
+                            <?php
+                            $det_raw = $activity['detail'] ?? '';
+                            $det_json = json_decode($det_raw, true);
+                            if (is_array($det_json)):
+                                foreach ($det_json as $dk => $dv): ?>
+                                    <span class="badge badge-light border mr-1"><?= $e(ucwords(str_replace('_', ' ', (string)$dk))); ?>: <strong><?= $e(is_scalar($dv) ? (string)$dv : json_encode($dv)); ?></strong></span>
+                                <?php endforeach;
+                            else: ?>
+                                <code><?= $e($det_raw); ?></code>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
                 <?php endforeach; ?>
                 <?php if (!$activities): ?><tr><td colspan="4" class="text-center text-muted">Belum ada aktivitas yang tercatat.</td></tr><?php endif; ?>
             </tbody></table></div>

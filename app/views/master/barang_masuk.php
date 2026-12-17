@@ -199,6 +199,13 @@ $default_bm_kode = "FZRPHONE-{$current_year}{$next_purchase_code}";
                             <input type="hidden" name="harga_jual[]" value="${harga_jual}">
                         </div>
                     </div>
+                    ${!isViewMode ? `
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label>Masa Garansi (Bulan)</label>
+                            <input type="number" class="form-control" name="masa_garansi_bulan[]" min="0" value="0" placeholder="0 = tanpa garansi">
+                        </div>
+                    </div>` : ''}
                     <div class="col-md-12">
                         <div class="form-group">
                             <label>Deskripsi Barang</label>
